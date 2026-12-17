@@ -1887,12 +1887,19 @@ function toggleLang() {
   showToast(L("Switched to English.", "한국어로 전환했어요."));
 }
 
-/* ---------- Pi Network SDK v2.0 ---------- */
-const PI_USERNAME_KEY = "jaksim365_pi_username";
+/* ---------- Pi Network SDK v2.0 · Pi App Studio auth ---------- */
+// STEP 1 — Pi Browser authentication (Pi.init → Pi.authenticate, scope: username only).
+// STEP 2 — Exchange the accessToken at the Pi App Studio backend for a session.
+// Session data lives in memory only: nothing is written to localStorage/sessionStorage,
+// so a page reload starts from local mode and the user signs in again.
+const PI_APPSTUDIO_LOGIN_URL = "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
+const PI_LEGACY_USERNAME_KEY = "jaksim365_pi_username"; // old version stored a username here
 let piInBrowser = false;
 let piInitialized = false;
 let piAuthPending = false;
 let piInitPromise = null;
+// Trusted identity: only from the Pi App Studio login response.
+let piSession = { sessionToken: "", uid: "", username: "" };
 
 function isPiBrowserEnv() {
   try { return /PiBrowser|Pi Browser/i.test(navigator.userAgent || ""); } catch (e) { return false; }
@@ -1902,23 +1909,38 @@ function isPiBrowserEnv() {
 function onIncompletePaymentFound(payment) {
   console.log("[Jaksim365] Incomplete Pi payment found:", payment);
 }
-function getPiUsername() {
-  try { return localStorage.getItem(PI_USERNAME_KEY) || ""; } catch (e) { return ""; }
+// Remove any username that older versions kept on this device.
+function clearLegacyPiStorage() {
+  try { localStorage.removeItem(PI_LEGACY_USERNAME_KEY); } catch (e) {}
 }
-function extractPiUsername(auth) {
-  if (!auth) return "";
-  if (typeof auth === "string") return auth;
-  if (auth.user && auth.user.username) return auth.user.username;
-  if (auth.username) return auth.username;
-  return "";
+function getPiUsername() {
+  return piSession.username || "";
+}
+function getPiUid() {
+  return piSession.uid || "";
+}
+// Pi App Studio STEP 2: swap the accessToken for a sessionToken.
+async function piAppStudioLogin(accessToken) {
+  const res = await fetch(PI_APPSTUDIO_LOGIN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken: accessToken })
+  });
+  if (!res || !res.ok) throw new Error("appstudio_login_failed_" + ((res && res.status) || "network"));
+  const data = await res.json();
+  if (!data || !data.sessionToken || !data.user || !data.user.uid) throw new Error("appstudio_bad_response");
+  return {
+    sessionToken: String(data.sessionToken),
+    user: { uid: String(data.user.uid), username: String(data.user.username || "") }
+  };
 }
 async function initPiSdk() {
+  clearLegacyPiStorage();
   piInBrowser = isPiBrowserEnv() && !!(window.Pi && typeof window.Pi.init === "function" && typeof window.Pi.authenticate === "function");
   if (!piInBrowser) { piInitialized = false; updatePiUi(); return; }
   updatePiUi(); // show "Pi Browser · connecting" while Pi.init settles
   try {
-    // Production (Pi Browser mainnet) uses { version: "2.0" }. For the Pi Sandbox
-    // (sandbox.minepi.com) pass { version: "2.0", sandbox: true } instead.
+    // The SDK detects the environment on its own; only the version is passed.
     if (!piInitPromise) piInitPromise = window.Pi.init({ version: "2.0" });
     await piInitPromise;
     piInitialized = true;
@@ -1937,7 +1959,7 @@ async function piSignIn() {
   if (!piInitialized) {
     try {
       if (!piInitPromise) piInitPromise = window.Pi.init({ version: "2.0" });
-      await piInitPromise;
+      await piInitPromise; // Pi.init must settle before authenticate is called
       piInitialized = true;
     } catch (err) { console.warn("[Jaksim365] Pi.init failed:", err); }
   }
@@ -1950,27 +1972,35 @@ async function piSignIn() {
   updatePiUi();
   try {
     // Only the "username" scope is requested: no payments, no wallet access.
-    // The access token is not stored on this static site; a backend would verify it
-    // via GET https://api.minepi.com/v2/me before trusting the identity.
-    const auth = await window.Pi.authenticate(['username'], onIncompletePaymentFound);
-    const username = extractPiUsername(auth);
-    if (!username) throw new Error("no_username");
-    try { localStorage.setItem(PI_USERNAME_KEY, username); } catch (e) {}
-    showToast(L(`Signed in with Pi as @${username}`, `@${username} 파이 계정으로 로그인했어요`));
+    const auth = await window.Pi.authenticate(["username"], onIncompletePaymentFound);
+    // From the SDK result only accessToken is used. Its uid/username are ignored;
+    // the identity we show comes from the App Studio response below.
+    const accessToken = auth && auth.accessToken;
+    if (!accessToken) throw new Error("no_access_token");
+    const session = await piAppStudioLogin(accessToken);
+    piSession = {
+      sessionToken: session.sessionToken,
+      uid: session.user.uid,
+      username: session.user.username || session.user.uid
+    };
+    showToast(L(`Signed in with Pi as @${piSession.username}`, `@${piSession.username} 파이 계정으로 로그인했어요`));
   } catch (err) {
     const msg = String((err && (err.message || err)) || "");
+    piSession = { sessionToken: "", uid: "", username: "" };
     if (/cancel/i.test(msg)) {
       showToast(L("Pi sign-in was cancelled.", "파이 로그인을 취소했어요."));
     } else {
-      console.warn("[Jaksim365] Pi.authenticate failed:", err);
+      console.warn("[Jaksim365] Pi sign-in failed:", err);
       showToast(L("Pi sign-in didn't complete. You can keep using local mode.", "파이 로그인을 마치지 못했어요. 로컬 모드로 계속 사용할 수 있어요."));
     }
   }
   piAuthPending = false;
   updatePiUi();
+  renderAll();
 }
 function piSignOut() {
-  try { localStorage.removeItem(PI_USERNAME_KEY); } catch (e) {}
+  piSession = { sessionToken: "", uid: "", username: "" };
+  clearLegacyPiStorage();
   showToast(L("Signed out of Pi. Local records stay on this device.", "파이 로그아웃했어요. 기록은 이 기기에 그대로 남아 있어요."));
   updatePiUi();
   renderAll();
@@ -1982,7 +2012,9 @@ function updatePiUi() {
   const desc = document.getElementById("piDesc");
   const inBtn = document.getElementById("piSignInBtn");
   const outBtn = document.getElementById("piSignOutBtn");
+  desc.removeAttribute("title");
   const username = getPiUsername();
+  const uid = getPiUid();
   const signedIn = !!username;
   card.classList.toggle("signed-in", signedIn);
   outBtn.classList.toggle("hidden", !signedIn);
@@ -1995,6 +2027,7 @@ function updatePiUi() {
       `Signed in as <strong>@${escapeHtml(username)}</strong>. Your habits and checks are saved on this device.`,
       `<strong>@${escapeHtml(username)}</strong> 계정으로 로그인했어요. 습관과 체크 기록은 이 기기에 저장됩니다.`
     );
+    desc.setAttribute("title", uid ? `uid: ${uid}` : "");
     inBtn.textContent = L("π Signed in", "π 로그인됨");
   } else if (piInBrowser && piInitialized) {
     badge.textContent = L("Pi Browser", "Pi Browser");
