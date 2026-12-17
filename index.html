@@ -396,7 +396,9 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    flex: 1;
+    /* 190px is the narrowest the name column may get before the buttons drop
+       to their own line (flex-wrap on .h-card) instead of squeezing the name. */
+    flex: 1 1 190px;
   }
   .h-num {
     font-family: 'JetBrains Mono', monospace;
@@ -405,7 +407,7 @@
     width: 24px;
     flex-shrink: 0;
   }
-  .h-info { min-width: 0; }
+  .h-info { min-width: 0; flex: 1 1 auto; }
   .h-badges {
     display: flex;
     align-items: center;
@@ -471,11 +473,14 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+    flex: 1 1 auto;
   }
   .h-name {
     font-size: 17px;
     font-weight: 600;
     word-break: keep-all;
+    min-width: 0;
+    overflow-wrap: anywhere;
     cursor: pointer;
   }
   .h-edit-btn {
@@ -566,8 +571,11 @@
   .count-box {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 5px;
     flex-shrink: 0;
+    flex-wrap: wrap;
+    min-width: 0;
   }
   .c-btn {
     border: 1px solid var(--line);
@@ -604,7 +612,15 @@
     font-family: 'JetBrains Mono', monospace;
     font-size: 15.5px;
     font-weight: 700;
+    -moz-appearance: textfield;
+    appearance: textfield;
     transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  /* keep the count digits fully visible: no spinner box eating the width */
+  .c-input::-webkit-outer-spin-button,
+  .c-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
   .c-input.goal-met {
     background: linear-gradient(135deg, #E87D35, var(--stamp));
@@ -949,8 +965,12 @@
   .card-actions {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: 6px;
     flex-shrink: 0;
+    flex-wrap: wrap;
+    /* stays pinned right, also on the second line when the row wraps */
+    margin-left: auto;
   }
   .skip-btn {
     border: 1px solid var(--line);
@@ -967,6 +987,20 @@
     background: var(--ink);
     color: var(--bg);
     border-color: var(--ink);
+  }
+
+  /* Narrow phones (320~480px): the row wraps on its own when the name column
+     would fall under 150px, so Rest / target / count buttons move to a second
+     right-aligned line instead of overlapping or cutting the habit name.
+     Wide screens keep the single-line row. */
+  @media (max-width: 380px) {
+    .h-card { padding: 11px 12px; gap: 8px; }
+    .h-left { gap: 8px; }
+    .h-num { width: 20px; font-size: 12px; }
+    .drag-handle.daily-handle { width: 22px; }
+    .count-box { gap: 4px; }
+    .c-input { width: 50px; }
+    .skip-btn { padding: 0 8px; }
   }
 
   /* Todo Box */
