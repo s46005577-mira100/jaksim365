@@ -1,0 +1,3574 @@
+<!DOCTYPE html>
+<html lang="en" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Jaksim365 — Daily Habit Tracker</title>
+<meta name="description" content="Jaksim365 is a daily habit tracker with stamp-style check-ins, streaks, a 30-day calendar, a routine garden and weekly reports. Built for the Pi Next Hackathon.">
+<meta name="theme-color" content="#F6F5F1">
+<link rel="icon" type="image/png" href="app_icon_1024.png">
+<link rel="apple-touch-icon" href="app_icon_1024.png">
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+<style>
+  :root {
+    --bg: #F6F5F1;
+    --surface: #FFFFFF;
+    --surface-2: #ECEAE3;
+    --ink: #181A17;
+    --ink-muted: #686B63;
+    --line: #E2DFD7;
+    --body: #1B4332;
+    --body-soft: #E8F0EC;
+    --mind: #2B3A4A;
+    --mind-soft: #EAEFF4;
+    --stamp: #B5653A;
+    --stamp-soft: #F7ECE6;
+    --prio-high: #264B7A;
+    --shadow: 0 4px 20px rgba(24, 26, 23, 0.045);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121412;
+      --surface: #1A1D19;
+      --surface-2: #232722;
+      --ink: #EEEDE8;
+      --ink-muted: #9A9D94;
+      --line: #2E332C;
+      --body: #74C69D;
+      --body-soft: rgba(116, 198, 157, 0.14);
+      --mind: #8EB2D6;
+      --mind-soft: rgba(142, 178, 214, 0.14);
+      --stamp: #D48A62;
+      --stamp-soft: rgba(212, 138, 98, 0.16);
+      --prio-high: #7BA3D6;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.34);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121412;
+    --surface: #1A1D19;
+    --surface-2: #232722;
+    --ink: #EEEDE8;
+    --ink-muted: #9A9D94;
+    --line: #2E332C;
+    --body: #74C69D;
+    --body-soft: rgba(116, 198, 157, 0.14);
+    --mind: #8EB2D6;
+    --mind-soft: rgba(142, 178, 214, 0.14);
+    --stamp: #D48A62;
+    --stamp-soft: rgba(212, 138, 98, 0.16);
+    --prio-high: #7BA3D6;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.34);
+  }
+  :root[data-accent="blue"] { --stamp: #2563EB; --stamp-soft: rgba(37, 99, 235, 0.12); --body: #1E40AF; }
+  :root[data-theme="dark"][data-accent="blue"] { --stamp: #60A5FA; --stamp-soft: rgba(96, 165, 250, 0.16); --body: #93C5FD; }
+  :root[data-accent="green"] { --stamp: #16A34A; --stamp-soft: rgba(22, 163, 74, 0.12); --body: #166534; }
+  :root[data-theme="dark"][data-accent="green"] { --stamp: #4ADE80; --stamp-soft: rgba(74, 222, 128, 0.16); --body: #86EFAC; }
+  :root[data-accent="purple"] { --stamp: #7C3AED; --stamp-soft: rgba(124, 58, 237, 0.12); --body: #5B21B6; }
+  :root[data-theme="dark"][data-accent="purple"] { --stamp: #A78BFA; --stamp-soft: rgba(167, 139, 250, 0.16); --body: #C4B5FD; }
+
+  .welcome-banner {
+    background: linear-gradient(135deg, var(--body-soft), var(--stamp-soft));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 13px 15px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .welcome-text { font-size: 13.5px; color: var(--ink); flex: 1 1 220px; }
+  .welcome-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .report-card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .report-label { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+  .report-val { font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 800; margin-top: 2px; }
+  .report-bar-bg { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .report-bar-fg { height: 100%; background: var(--stamp); border-radius: 999px; transition: width 0.4s ease; }
+  .theme-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .swatch.active { border-color: var(--ink); transform: scale(1.1); }
+  .backup-msg { font-size: 13px; margin-top: 8px; color: var(--ink-muted); }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 16px 16px calc(36px + env(safe-area-inset-bottom));
+  }
+
+  /* Header */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 165%);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 18px 18px 14px;
+    box-shadow: 0 10px 28px rgba(24, 26, 23, 0.05), var(--shadow);
+    margin-bottom: 14px;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    top: -40px;
+    right: -30px;
+    width: 140px;
+    height: 140px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(27, 67, 50, 0.08) 0%, transparent 70%);
+    pointer-events: none;
+    animation: heroPulse 5s ease-in-out infinite;
+  }
+  @keyframes heroPulse {
+    0%, 100% { transform: scale(1); opacity: 0.7; }
+    50% { transform: scale(1.16); opacity: 1; }
+  }
+  .hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: relative;
+  }
+  .title-area h1 {
+    margin: 0;
+    font-family: 'Jua', 'Pretendard', sans-serif;
+    font-size: 30px;
+    font-weight: 400;
+    color: var(--body);
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .title-sub {
+    margin-top: 3px;
+    font-size: 14.5px;
+    color: var(--ink-muted);
+    font-weight: 500;
+  }
+  .ring-box {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 8px rgba(217, 107, 39, 0.18));
+  }
+  .ring-box svg { transform: rotate(-90deg); width: 68px; height: 68px; }
+  .ring-bg { fill: none; stroke: rgba(0, 0, 0, 0.07); stroke-width: 6.5; }
+  @media (prefers-color-scheme: dark) {
+    .ring-bg { stroke: rgba(255, 255, 255, 0.1); }
+  }
+  .ring-fg {
+    fill: none;
+    stroke: url(#ringGrad);
+    stroke-width: 6.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ring-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .ring-text span {
+    font-size: 10px;
+    color: var(--ink-muted);
+    font-family: 'Pretendard', sans-serif;
+    font-weight: 600;
+  }
+
+  /* Date strip */
+  .date-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    min-width: 0;
+  }
+  .nav-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 10px;
+    width: 32px;
+    height: 46px;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .day-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    flex: 1;
+    min-width: 0;
+    scrollbar-width: none;
+  }
+  .day-strip::-webkit-scrollbar { display: none; }
+  .day-pill {
+    flex: 1 0 46px;
+    min-width: 46px;
+    padding: 6px 4px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--ink);
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, all 0.18s ease;
+  }
+  @media (prefers-color-scheme: dark) {
+    .day-pill { background: rgba(30, 34, 28, 0.78); }
+  }
+  .day-pill:active { transform: scale(0.94); }
+  .day-pill.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+  }
+  .day-pill .dow { font-size: 11.5px; opacity: 0.72; }
+  .day-pill .dom {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15.5px;
+    font-weight: 700;
+    margin: 1px 0;
+  }
+  .day-pill .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    margin: 2px auto 0;
+    background: var(--line);
+  }
+  .day-pill.has-some .dot { background: var(--stamp); }
+  .day-pill.all-done .dot { background: var(--body); }
+
+  /* Tabs & Filters */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .mode-tabs {
+    display: inline-flex;
+    gap: 6px;
+    background: transparent;
+    padding: 0;
+    border: none;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mode-tabs::-webkit-scrollbar { display: none; }
+  .mode-tab {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    padding: 7px 12px;
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .mode-tab[data-mode="daily"] { background: #F9EFEA; color: #9A4D2A; border-color: #EED5C8; }
+  .mode-tab[data-mode="matrix"] { background: #EAF3EE; color: #1D5B42; border-color: #C7E0D3; }
+  .mode-tab[data-mode="stats"] { background: #EBF0F7; color: #264B7A; border-color: #C9D7EB; }
+  .mode-tab[data-mode="guide"] { background: #F2EEF7; color: #5B3E82; border-color: #DBD0EC; }
+
+  .mode-tab.active {
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(24, 26, 23, 0.14);
+  }
+  .mode-tab[data-mode="daily"].active { background: #A6522C; border-color: #A6522C; }
+  .mode-tab[data-mode="matrix"].active { background: #1E563F; border-color: #1E563F; }
+  .mode-tab[data-mode="stats"].active { background: #284B78; border-color: #284B78; }
+  .mode-tab[data-mode="guide"].active { background: #5E4385; border-color: #5E4385; }
+
+  :root[data-theme="dark"] .mode-tab[data-mode="daily"] { background: rgba(166, 82, 44, 0.18); color: #E2A98E; border-color: rgba(212, 138, 98, 0.32); }
+  :root[data-theme="dark"] .mode-tab[data-mode="matrix"] { background: rgba(30, 86, 63, 0.22); color: #8FD3B3; border-color: rgba(116, 198, 157, 0.32); }
+  :root[data-theme="dark"] .mode-tab[data-mode="stats"] { background: rgba(40, 75, 120, 0.22); color: #9DBCE3; border-color: rgba(123, 163, 214, 0.32); }
+  :root[data-theme="dark"] .mode-tab[data-mode="guide"] { background: rgba(94, 67, 133, 0.22); color: #C1B0DE; border-color: rgba(167, 139, 250, 0.32); }
+  :root[data-theme="dark"] .mode-tab.active { color: #FFFFFF; }
+  :root[data-theme="dark"] .mode-tab[data-mode="daily"].active { background: #A6522C; border-color: #A6522C; }
+  :root[data-theme="dark"] .mode-tab[data-mode="matrix"].active { background: #1E563F; border-color: #1E563F; }
+  :root[data-theme="dark"] .mode-tab[data-mode="stats"].active { background: #284B78; border-color: #284B78; }
+  :root[data-theme="dark"] .mode-tab[data-mode="guide"].active { background: #5E4385; border-color: #5E4385; }
+  .filter-pills {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    min-width: 0;
+    scrollbar-width: none;
+  }
+  .filter-pills::-webkit-scrollbar { display: none; }
+  .f-pill {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .f-pill:active { transform: scale(0.94); }
+  .f-pill.active {
+    background: var(--stamp);
+    color: #fff;
+    border-color: var(--stamp);
+    box-shadow: 0 2px 8px rgba(217, 107, 39, 0.25);
+  }
+
+  /* Habit Cards */
+  .habit-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  @media (min-width: 720px) {
+    .habit-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .h-card {
+    position: relative;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--body);
+    border-radius: 16px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: var(--shadow);
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease, background 0.22s ease;
+  }
+  .h-card:has(.sector.mind) {
+    border-left-color: var(--mind);
+  }
+  .h-card:active {
+    transform: scale(0.985);
+  }
+  .h-card.done {
+    border-color: rgba(30, 86, 49, 0.38);
+    border-left: 4px solid var(--body);
+    background: linear-gradient(120deg, var(--surface) 15%, var(--body-soft) 100%);
+    box-shadow: 0 4px 14px rgba(30, 86, 49, 0.08);
+  }
+  .h-card.done.mind {
+    border-color: rgba(51, 78, 104, 0.38);
+    border-left: 4px solid var(--mind);
+    background: linear-gradient(120deg, var(--surface) 15%, var(--mind-soft) 100%);
+    box-shadow: 0 4px 14px rgba(51, 78, 104, 0.08);
+  }
+
+  .h-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .h-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    width: 24px;
+    flex-shrink: 0;
+  }
+  .h-info { min-width: 0; }
+  .h-badges {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 3px;
+  }
+  .sector {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+  .sector.body { background: var(--body-soft); color: var(--body); }
+  .sector.mind { background: var(--mind-soft); color: var(--mind); }
+  .kind-tag {
+    font-size: 11.5px;
+    color: var(--ink-muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .step-chip {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .step-chip.open {
+    border-color: var(--stamp);
+    color: var(--stamp);
+    background: var(--stamp-soft);
+  }
+  .step-picker {
+    flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    margin-top: 2px;
+    border-top: 1px dashed var(--line);
+  }
+  .step-preset {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .step-preset.active {
+    background: var(--stamp);
+    color: #fff;
+    border-color: var(--stamp);
+  }
+  .h-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .h-name {
+    font-size: 17px;
+    font-weight: 600;
+    word-break: keep-all;
+    cursor: pointer;
+  }
+  .h-edit-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 13px;
+    cursor: pointer;
+    padding: 2px 4px;
+    opacity: 0.65;
+    flex-shrink: 0;
+  }
+  .h-edit-btn:hover { opacity: 1; }
+  .h-name-edit-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    min-width: 0;
+    margin-top: 2px;
+  }
+  .h-name-inp {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    border: 1.5px solid var(--stamp);
+    border-radius: 8px;
+    padding: 0 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .h-name-save, .h-name-cancel {
+    height: 34px;
+    padding: 0 9px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .h-name-save {
+    border: none;
+    background: var(--stamp);
+    color: #fff;
+  }
+  .h-name-cancel {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+  }
+  .prio-high {
+    color: var(--prio-high) !important;
+    font-weight: 800 !important;
+  }
+
+  /* Y/N stamp button */
+  .stamp-btn {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 2px dashed var(--line);
+    background: var(--bg);
+    color: var(--ink-muted);
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+  }
+  .stamp-btn:active {
+    transform: scale(0.9);
+  }
+  .stamp-btn.checked {
+    border-style: solid;
+    border-color: var(--stamp);
+    background: linear-gradient(135deg, #E87D35, var(--stamp));
+    color: #fff;
+    transform: scale(1.07) rotate(-6deg);
+    box-shadow: 0 4px 14px rgba(217, 107, 39, 0.38);
+  }
+
+  /* Count controls */
+  .count-box {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .c-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 9px;
+    height: 36px;
+    padding: 0 9px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease;
+  }
+  .c-btn:active { transform: scale(0.92); }
+  .c-btn.preset {
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    border-color: rgba(217, 107, 39, 0.22);
+  }
+  .c-btn.preset.goal-met {
+    background: linear-gradient(135deg, #E87D35, var(--stamp));
+    color: #fff;
+    border-color: var(--stamp);
+    box-shadow: 0 2px 8px rgba(217, 107, 39, 0.28);
+  }
+  .c-input {
+    width: 56px;
+    height: 36px;
+    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 15.5px;
+    font-weight: 700;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .c-input.goal-met {
+    background: linear-gradient(135deg, #E87D35, var(--stamp));
+    color: #fff;
+    border-color: var(--stamp);
+    box-shadow: 0 3px 10px rgba(217, 107, 39, 0.32);
+  }
+
+  /* Weekly matrix */
+  .matrix-wrap {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .matrix-scroll {
+    overflow-x: auto;
+    min-width: 0;
+  }
+  table.matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+  table.matrix th, table.matrix td {
+    border-bottom: 1px solid var(--line);
+    padding: 8px 6px;
+    text-align: center;
+  }
+  table.matrix th {
+    background: var(--surface-2);
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+  }
+  table.matrix td.name-col, table.matrix th.name-col {
+    text-align: left;
+    padding-left: 12px;
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+    z-index: 1;
+    min-width: 148px;
+    border-right: 1px solid var(--line);
+  }
+  table.matrix th.name-col { background: var(--surface-2); z-index: 2; text-align: center; padding-left: 8px; padding-right: 8px; }
+  .cell-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    width: 40px;
+    height: 30px;
+    border-radius: 7px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: default;
+  }
+  .cell-btn.ok { background: var(--body-soft); color: var(--body); }
+  .cell-btn.ok.mind { background: var(--mind-soft); color: var(--mind); }
+
+  /* Stats & Add */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .stat-label { font-size: 13.5px; color: var(--ink-muted); }
+  .stat-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .add-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .add-box h3 { margin: 0 0 10px; font-size: 16.5px; }
+  .add-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .add-row input, .add-row select {
+    height: 40px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 10px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14.5px;
+  }
+  .add-row input[type="text"] { flex: 1 1 160px; }
+  .add-btn {
+    height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--stamp);
+    color: #fff;
+    font-weight: 700;
+    font-size: 14.5px;
+    cursor: pointer;
+  }
+  .hidden { display: none !important; }
+
+  /* Fun elements */
+  .fun-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 11px;
+  }
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .lucky-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px dashed var(--line);
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .lucky-chip.cleared {
+    border-style: solid;
+    border-color: var(--body);
+    background: var(--body-soft);
+    color: var(--body);
+  }
+  .sound-btn {
+    margin-left: auto;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  @keyframes stampPop {
+    0% { transform: scale(0.85) rotate(0deg); }
+    55% { transform: scale(1.22) rotate(-10deg); }
+    100% { transform: scale(1.06) rotate(-6deg); }
+  }
+  .stamp-btn.just-stamped {
+    animation: stampPop 0.34s cubic-bezier(0.2, 1.2, 0.3, 1);
+  }
+  @keyframes cardFlash {
+    0%, 100% { box-shadow: var(--shadow); }
+    50% { box-shadow: 0 0 0 3px var(--stamp); }
+  }
+  .h-card.flash {
+    animation: cardFlash 0.9s ease 2;
+  }
+  .combo-toast {
+    position: fixed;
+    top: calc(18px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%) translateY(-16px);
+    background: var(--ink);
+    color: var(--bg);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 999;
+    white-space: nowrap;
+  }
+  .combo-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .confetti-piece {
+    position: fixed;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    pointer-events: none;
+    z-index: 998;
+    animation: confettiFall 0.95s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+  }
+  @keyframes confettiFall {
+    0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
+    100% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0.6); }
+  }
+  .manage-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bg);
+    flex-wrap: wrap;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  }
+  .manage-row.dragging {
+    background: var(--surface);
+    border-color: var(--stamp);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+    transform: scale(1.015);
+    z-index: 20;
+    position: relative;
+  }
+  .manage-row.drag-over, .h-card.drag-over {
+    border-color: var(--prio-high);
+    background: var(--mind-soft);
+  }
+  .h-card.dragging {
+    border-color: var(--stamp);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+    transform: scale(1.02);
+    z-index: 20;
+  }
+  .drag-handle.daily-handle {
+    width: 24px;
+    height: 28px;
+    font-size: 12px;
+  }
+  .order-inp.daily-ord {
+    width: 34px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .drag-handle {
+    touch-action: none;
+    user-select: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 30px;
+    border-radius: 7px;
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    font-size: 14px;
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  .drag-handle:active { cursor: grabbing; color: var(--stamp); }
+  .order-inp {
+    width: 42px;
+    height: 32px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-align: center;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+
+  /* Today button & Matrix today col */
+  .today-btn {
+    border: 1px solid var(--stamp);
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    border-radius: 10px;
+    height: 46px;
+    padding: 0 11px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .today-btn.is-today { opacity: 0.55; }
+  table.matrix th.today-col {
+    background: var(--stamp-soft);
+    color: var(--stamp);
+  }
+  table.matrix td.today-col {
+    background: rgba(217, 107, 39, 0.05);
+  }
+
+  /* Time badge, streak tag, skip button */
+  .time-tag {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--ink-muted);
+  }
+  .streak-tag {
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .h-card.skipped {
+    opacity: 0.62;
+    background: var(--surface-2);
+    border-left-color: var(--line);
+  }
+  .h-card.skipped .h-name {
+    text-decoration: line-through;
+    color: var(--ink-muted);
+  }
+  .card-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .skip-btn {
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink-muted);
+    border-radius: 8px;
+    height: 32px;
+    padding: 0 9px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .skip-btn.active {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Todo Box */
+  .todo-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 13px 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .todo-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .todo-title {
+    font-size: 15.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .todo-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    font-weight: 700;
+  }
+  .todo-body { margin-top: 10px; }
+  .todo-input-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .todo-input-row input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 0 10px;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 14.5px;
+  }
+  .todo-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+  }
+  .todo-item.done { opacity: 0.65; }
+  .todo-item.done .todo-text { text-decoration: line-through; color: var(--ink-muted); }
+  .todo-chk {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    border: 2px solid var(--line);
+    background: var(--surface);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .todo-chk.checked {
+    background: var(--stamp);
+    border-color: var(--stamp);
+  }
+  .todo-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 600;
+    word-break: break-word;
+    cursor: pointer;
+  }
+  .todo-edit-inp {
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    border: 1.5px solid var(--stamp);
+    border-radius: 8px;
+    padding: 0 9px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 14.5px;
+    font-weight: 600;
+  }
+  .todo-edit-save, .todo-edit-cancel {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .todo-edit-save {
+    border: none;
+    background: var(--stamp);
+    color: #fff;
+  }
+  .todo-edit-cancel {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-muted);
+  }
+  .todo-edit, .todo-star, .todo-del {
+    border: none;
+    background: transparent;
+    color: var(--ink-muted);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 2px 5px;
+    flex-shrink: 0;
+  }
+  .todo-star.on { color: #F59E0B; }
+  .carry-btn {
+    width: 100%;
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px dashed var(--stamp);
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    border-radius: 9px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Daily Memo */
+  .memo-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 13px 14px;
+    margin-top: 12px;
+    box-shadow: var(--shadow);
+  }
+  .memo-box h3 {
+    margin: 0 0 8px;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--ink-muted);
+    display: flex;
+    justify-content: space-between;
+  }
+  .memo-input {
+    width: 100%;
+    min-height: 58px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 15px;
+    resize: vertical;
+  }
+
+  /* 30-day Traffic Light Heatmap */
+  .heatmap-box {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 15px;
+    box-shadow: var(--shadow);
+    margin-bottom: 12px;
+  }
+  .heatmap-box h3 {
+    margin: 0 0 10px;
+    font-size: 15.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    gap: 5px;
+  }
+  .hm-cell {
+    aspect-ratio: 1;
+    border-radius: 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+  .hm-cell.lv1, .hm-swatch.lv1 { background: #FECACA; color: #991B1B; border-color: #F87171; }
+  .hm-cell.lv2, .hm-swatch.lv2 { background: #FDE68A; color: #92400E; border-color: #F59E0B; }
+  .hm-cell.lv3, .hm-swatch.lv3 { background: #BBF7D0; color: #166534; border-color: #4ADE80; }
+  .hm-cell.lv4, .hm-swatch.lv4 { background: #16A34A; color: #fff; border-color: #15803D; }
+  :root[data-theme="dark"] .hm-cell.lv1, :root[data-theme="dark"] .hm-swatch.lv1 { background: rgba(239, 68, 68, 0.28); color: #FCA5A5; border-color: rgba(248, 113, 113, 0.55); }
+  :root[data-theme="dark"] .hm-cell.lv2, :root[data-theme="dark"] .hm-swatch.lv2 { background: rgba(245, 158, 11, 0.28); color: #FDE68A; border-color: rgba(251, 191, 36, 0.55); }
+  :root[data-theme="dark"] .hm-cell.lv3, :root[data-theme="dark"] .hm-swatch.lv3 { background: rgba(34, 197, 94, 0.28); color: #86EFAC; border-color: rgba(74, 222, 128, 0.55); }
+  :root[data-theme="dark"] .hm-cell.lv4, :root[data-theme="dark"] .hm-swatch.lv4 { background: #16A34A; color: #fff; border-color: #22C55E; }
+  .hm-legend {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    align-items: center;
+  }
+  .hm-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .hm-swatch {
+    width: 13px;
+    height: 13px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .hm-top-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .hm-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13.5px;
+    padding: 7px 9px;
+    border-radius: 8px;
+    background: var(--bg);
+  }
+
+  /* Fun Features: Fortune, Shield, Garden, Badges, Weekly Card */
+  .fortune-chip.ready {
+    background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+    color: #92400E;
+    border-color: #F59E0B;
+    font-weight: 700;
+  }
+  .fortune-chip.locked { opacity: 0.72; }
+  .shield-chip.used { opacity: 0.65; }
+  .fortune-card {
+    background: linear-gradient(135deg, var(--surface), var(--stamp-soft));
+    border: 1px solid var(--stamp);
+    border-radius: 14px;
+    padding: 13px 15px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .fortune-body { font-size: 14px; line-height: 1.5; font-weight: 600; color: var(--ink); }
+  .fortune-sub { font-size: 12px; color: var(--ink-muted); margin-top: 3px; font-weight: 500; }
+
+  .garden-wrap {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 8px;
+  }
+  .garden-svg {
+    width: 78px;
+    height: 78px;
+    border-radius: 14px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .garden-info { flex: 1; min-width: 0; }
+  .garden-stage { font-size: 16px; font-weight: 800; color: var(--ink); margin-bottom: 3px; }
+  .garden-desc { font-size: 13px; color: var(--ink-muted); margin-bottom: 7px; }
+
+  .badge-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+  @media (min-width: 560px) {
+    .badge-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+  .badge-item {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 8px;
+    text-align: center;
+    background: var(--bg);
+  }
+  .badge-item.unlocked {
+    background: var(--stamp-soft);
+    border-color: var(--stamp);
+  }
+  .badge-item.locked { opacity: 0.48; filter: grayscale(0.8); }
+  .badge-ico { font-size: 24px; line-height: 1.2; margin-bottom: 4px; }
+  .badge-name { font-size: 12.5px; font-weight: 700; color: var(--ink); }
+  .badge-cond { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+  .report-share-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 15px;
+    margin-top: 12px;
+    box-shadow: var(--shadow);
+  }
+  .rsc-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .rsc-grade {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+    background: var(--body);
+    flex-shrink: 0;
+  }
+  .rsc-grade.grade-S { background: linear-gradient(135deg, #F59E0B, #D96B27); }
+  .rsc-grade.grade-A { background: #16A34A; }
+  .rsc-grade.grade-B { background: #2563EB; }
+  .rsc-grade.grade-C { background: #697065; }
+  .rsc-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .rsc-stat {
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 8px;
+    text-align: center;
+  }
+  .rsc-stat b { display: block; font-size: 15px; color: var(--ink); }
+  .rsc-stat span { font-size: 11.5px; color: var(--ink-muted); }
+
+  /* User Guide View */
+  .guide-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .guide-hero {
+    background: linear-gradient(135deg, var(--body-soft) 0%, var(--surface) 100%);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .guide-hero h2 {
+    margin: 0 0 6px;
+    font-family: 'Jua', 'Pretendard', sans-serif;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--body);
+  }
+  .guide-hero p {
+    margin: 0 0 12px;
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .guide-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 540px) {
+    .guide-steps { grid-template-columns: 1fr; }
+  }
+  .guide-step {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+  .guide-step strong {
+    display: block;
+    color: var(--stamp);
+    font-size: 14.5px;
+    margin-bottom: 3px;
+  }
+  .guide-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 15px 16px;
+    box-shadow: var(--shadow);
+  }
+  .guide-card h3 {
+    margin: 0 0 8px;
+    font-size: 16.5px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+  }
+  .guide-card p, .guide-card li {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .guide-card ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .guide-pill {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: var(--stamp-soft);
+    color: var(--stamp);
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  .guide-jump {
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 7px 12px;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* ---- Pi Next Hackathon additions ---- */
+  .pi-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .pi-left { display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1 1 260px; }
+  .pi-logo {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #F3E8D8, #E9D3B4);
+    color: #6B4A1F; font-family: 'JetBrains Mono', monospace;
+    font-size: 24px; font-weight: 800; line-height: 1;
+  }
+  :root[data-theme="dark"] .pi-logo { background: rgba(240, 200, 120, 0.16); color: #E8C27C; }
+  .pi-info { min-width: 0; }
+  .pi-title-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .pi-title { font-size: 14.5px; font-weight: 800; color: var(--ink); }
+  .pi-badge {
+    font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--surface-2); color: var(--ink-muted);
+  }
+  .pi-badge.connected { background: var(--body-soft); color: var(--body); }
+  .pi-badge.ready { background: var(--stamp-soft); color: var(--stamp); }
+  .pi-desc { font-size: 12.5px; color: var(--ink-muted); margin-top: 2px; line-height: 1.45; }
+  .pi-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+  .pi-btn {
+    border: none; border-radius: 10px; padding: 8px 14px;
+    background: linear-gradient(135deg, #7A4DB3, #5B3E82); color: #fff;
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 3px 10px rgba(91, 62, 130, 0.25);
+  }
+  .pi-btn:active { transform: scale(0.96); }
+  .pi-btn.ghost {
+    background: var(--surface-2); color: var(--ink-muted); box-shadow: none;
+    border: 1px solid var(--line);
+  }
+  .pi-card.signed-in { border-color: rgba(30, 86, 49, 0.35); }
+  .lang-btn { font-weight: 700; }
+  .privacy-link { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .site-footer {
+    margin-top: 18px; padding: 14px 4px 6px;
+    text-align: center; font-size: 12.5px; color: var(--ink-muted);
+  }
+  .site-footer a { color: var(--stamp); font-weight: 700; text-decoration: none; }
+  .site-footer a:hover { text-decoration: underline; }
+  .guide-card a { color: var(--stamp); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="combo-toast" id="comboToast"></div>
+<div class="wrap">
+  <section class="hero">
+    <div class="hero-top">
+      <div class="title-area">
+        <h1 id="appTitle">Jaksim<span style="font-family:'Pretendard',sans-serif;font-weight:900;letter-spacing:-0.02em;"><span style="color:#E11D48;">3</span><span style="color:#2563EB;">6</span><span style="color:#EAB308;">5</span></span></h1>
+        <div class="title-sub" id="selectedLabel">Today's routine</div>
+      </div>
+      <div class="ring-box" aria-label="Today's progress">
+        <svg viewBox="0 0 64 64">
+          <defs>
+            <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#F59E0B" />
+              <stop offset="55%" stop-color="#D96B27" />
+              <stop offset="100%" stop-color="#1E5631" />
+            </linearGradient>
+          </defs>
+          <circle class="ring-bg" cx="32" cy="32" r="26"></circle>
+          <circle class="ring-fg" id="ringFg" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"></circle>
+        </svg>
+        <div class="ring-text" id="ringText">0/10<span>Done</span></div>
+      </div>
+    </div>
+
+    <div class="fun-bar">
+      <span class="rank-badge" id="rankBadge">🌱 Not started</span>
+      <button type="button" class="lucky-chip" id="luckyChip">🎯 Today's pick</button>
+      <button type="button" class="sound-btn fortune-chip locked" id="fortuneChip">🥠 Fortune cookie</button>
+      <button type="button" class="sound-btn shield-chip" id="shieldChip" title="Weekly streak shield (1 per week)" data-ko-title="주 1회 연속 기록 보호 방패">🛡️ 1/1</button>
+      <button type="button" class="sound-btn" id="soundBtn">🔊 Sound</button>
+      <button type="button" class="sound-btn" id="themeBtn">🌙 Dark</button>
+      <button type="button" class="sound-btn lang-btn" id="langBtn">🌐 한국어</button>
+    </div>
+
+    <div class="date-bar">
+      <button class="nav-btn" id="prevWeek" title="Previous week" data-ko-title="이전 주">◀</button>
+      <div class="day-strip" id="dayStrip"></div>
+      <button class="nav-btn" id="nextWeek" title="Next week" data-ko-title="다음 주">▶</button>
+      <button class="today-btn" id="goTodayBtn" title="Go to today" data-ko-title="오늘로 이동" data-ko="오늘">Today</button>
+    </div>
+  </section>
+
+  <section class="pi-card" id="piCard" aria-label="Pi Network account">
+    <div class="pi-left">
+      <div class="pi-logo" aria-hidden="true">π</div>
+      <div class="pi-info">
+        <div class="pi-title-row">
+          <span class="pi-title">Pi Network</span>
+          <span class="pi-badge" id="piBadge">Local mode</span>
+        </div>
+        <div class="pi-desc" id="piDesc">You're in local mode — everything works without signing in. Open Jaksim365 inside the Pi Browser to sign in with your Pi account.</div>
+      </div>
+    </div>
+    <div class="pi-actions">
+      <button type="button" class="pi-btn" id="piSignInBtn">π Sign in with Pi</button>
+      <button type="button" class="pi-btn ghost hidden" id="piSignOutBtn">Sign out</button>
+    </div>
+  </section>
+
+  <div class="fortune-card hidden" id="fortuneCard"></div>
+
+  <div class="welcome-banner hidden" id="welcomeBanner">
+    <div class="welcome-text" data-ko-html="<strong>👋 작심365에 오신 걸 환영해요!</strong><br>오늘 한 일을 도장 찍듯 체크해 보세요. 습관 목록은 <strong>통계 · 관리</strong>에서 내 루틴에 맞게 자유롭게 바꿀 수 있어요.">
+      <strong>👋 Welcome to Jaksim365!</strong><br>
+      Check off what you did today like stamping a passport. You can customize the habit list to fit your routine in <strong>Manage · Stats</strong>.
+    </div>
+    <div class="welcome-actions">
+      <button type="button" class="guide-jump" id="welcomeGuideBtn" style="margin:0;" data-ko="사용안내">Guide</button>
+      <button type="button" class="guide-jump" id="welcomeCloseBtn" style="margin:0;" data-ko="닫기">Close</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="mode-tabs">
+      <button class="mode-tab active" data-mode="daily" data-ko="오늘 체크">Today</button>
+      <button class="mode-tab" data-mode="matrix" data-ko="최근 7일">Last 7 days</button>
+      <button class="mode-tab" data-mode="stats" data-ko="관리 · 통계">Manage · Stats</button>
+      <button class="mode-tab" data-mode="guide" data-ko="사용안내">Guide</button>
+    </div>
+    <div class="filter-pills" id="filterPills">
+      <button class="f-pill active" data-filter="all" data-ko="전체">All</button>
+      <button class="f-pill" data-filter="high" data-ko="중요">Important</button>
+      <button class="f-pill" data-filter="todo" data-ko="미완료">To do</button>
+    </div>
+  </div>
+
+  <section id="todoSection" class="todo-box">
+    <div class="todo-head" id="todoToggle">
+      <div class="todo-title">📌 <span data-ko="오늘의 할 일">Today's to-do</span> <span class="todo-count" id="todoCount">0</span></div>
+      <span id="todoArrow" style="font-size:12px;color:var(--ink-muted);">Collapse ▾</span>
+    </div>
+    <div class="todo-body" id="todoBody">
+      <div class="todo-input-row">
+        <input type="text" id="todoInput" placeholder="Add a one-line task for today (e.g. Return the confirmation call)" data-ko-placeholder="오늘 꼭 할 일 한 줄 입력 (예: 확인 전화 받기)">
+        <button class="add-btn" id="addTodoBtn" style="height:36px;padding:0 13px;" data-ko="추가">Add</button>
+      </div>
+      <div class="todo-list" id="todoList"></div>
+      <button class="carry-btn hidden" id="carryTodoBtn"></button>
+    </div>
+  </section>
+
+  <main id="dailyView" class="habit-grid"></main>
+
+  <section id="memoSection" class="memo-box">
+    <h3><span data-ko="📝 오늘 한 줄 메모">📝 One-line note for today</span><span id="memoSaved" style="font-weight:500;"></span></h3>
+    <textarea class="memo-input" id="dailyMemo" placeholder="Jot down how you feel, something you're grateful for, or what to remember tomorrow." data-ko-placeholder="오늘 컨디션, 감사한 일, 내일 챙길 점을 가볍게 적어 보세요."></textarea>
+  </section>
+
+  <section id="matrixView" class="matrix-wrap hidden">
+    <div class="matrix-scroll">
+      <table class="matrix" id="matrixTable"></table>
+    </div>
+    <div class="report-share-card" id="weeklyReportCard"></div>
+  </section>
+
+  <section id="statsView" class="hidden">
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="새 습관 추가하기">Add a new habit</h3>
+      <div class="add-row">
+        <input type="text" id="newName" placeholder="e.g. Drink 2L of water" data-ko-placeholder="예: 물 2L 마시기">
+        <select id="newType">
+          <option value="yn" data-ko="체크형">Check</option>
+          <option value="count" data-ko="횟수형">Count</option>
+        </select>
+        <input type="number" id="newTarget" placeholder="Target count" data-ko-placeholder="목표 횟수" style="width:96px;" min="1">
+        <button class="add-btn" id="addHabitBtn" data-ko="추가">Add</button>
+      </div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="리스트 관리">Manage list</h3>
+      <div id="manageList" style="display:flex;flex-direction:column;gap:8px;margin-top:10px;"></div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="🎨 화면 테마 &amp; 포인트 색상">🎨 Theme &amp; accent color</h3>
+      <div class="theme-row">
+        <button type="button" class="f-pill" data-set-theme="auto" data-ko="시스템 자동">Auto (system)</button>
+        <button type="button" class="f-pill" data-set-theme="light" data-ko="☀️ 라이트">☀️ Light</button>
+        <button type="button" class="f-pill" data-set-theme="dark" data-ko="🌙 다크">🌙 Dark</button>
+      </div>
+      <div class="theme-row" style="margin-top:10px;">
+        <span style="font-size:13px;color:var(--ink-muted);font-weight:600;" data-ko="강조 색:">Accent color:</span>
+        <button type="button" class="swatch" data-set-accent="orange" style="background:#D96B27;" title="Default orange" data-ko-title="기본 오렌지"></button>
+        <button type="button" class="swatch" data-set-accent="green" style="background:#16A34A;" title="Forest green" data-ko-title="포레스트 그린"></button>
+        <button type="button" class="swatch" data-set-accent="blue" style="background:#2563EB;" title="Ocean blue" data-ko-title="오션 블루"></button>
+        <button type="button" class="swatch" data-set-accent="purple" style="background:#7C3AED;" title="Royal purple" data-ko-title="로얄 퍼플"></button>
+      </div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="💾 기록 백업 · 복원">💾 Backup &amp; restore</h3>
+      <p style="margin:6px 0 10px;font-size:13px;color:var(--ink-muted);" data-ko="기기를 바꾸거나 앱을 재설치할 때 내 습관과 체크 기록을 파일로 보관하고 불러올 수 있어요.">Keep a copy of your habits and check records in a file when you switch devices or reinstall the app.</p>
+      <div class="theme-row">
+        <button type="button" class="add-btn" id="exportBackupBtn" style="height:38px;padding:0 14px;" data-ko="⬇ 백업 파일 저장">⬇ Save backup file</button>
+        <label class="guide-jump" style="margin:0;height:38px;display:inline-flex;align-items:center;cursor:pointer;">
+          <span data-ko="⬆ 백업 파일 불러오기">⬆ Load backup file</span>
+          <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;">
+        </label>
+      </div>
+      <div id="backupConfirmBox" class="hidden" style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--stamp-soft);border:1px solid var(--line);">
+        <div id="backupConfirmText" style="font-size:13.5px;font-weight:600;margin-bottom:8px;"></div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="add-btn" id="confirmRestoreBtn" style="height:34px;padding:0 12px;" data-ko="복원 실행">Restore now</button>
+          <button type="button" class="guide-jump" id="cancelRestoreBtn" style="margin:0;padding:0 12px;height:34px;" data-ko="취소">Cancel</button>
+        </div>
+      </div>
+      <div class="backup-msg" id="backupStatusMsg"></div>
+    </div>
+    <div class="heatmap-box" style="margin-bottom:12px;">
+      <h3><span data-ko="📅 최근 30일 달성 캘린더">📅 30-day progress calendar</span><span style="font-size:11px;font-weight:500;color:var(--ink-muted);" data-ko="날짜를 누르면 이동">Tap a date to jump</span></h3>
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+      <div class="hm-legend">
+        <span class="hm-legend-item"><span class="hm-swatch"></span><span data-ko="기록 없음">No record</span></span>
+        <span class="hm-legend-item"><span class="hm-swatch lv1"></span>1~19%</span>
+        <span class="hm-legend-item"><span class="hm-swatch lv2"></span>20~59%</span>
+        <span class="hm-legend-item"><span class="hm-swatch lv3"></span>60~99%</span>
+        <span class="hm-legend-item"><span class="hm-swatch lv4"></span>100%</span>
+      </div>
+      <div class="hm-top-list" id="topHabitsList"></div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="🌱 나만의 루틴 화분">🌱 My routine garden</h3>
+      <div id="gardenBox"></div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="🏅 작심 훈장 컬렉션">🏅 Jaksim badge collection</h3>
+      <div class="badge-grid" id="badgeGrid"></div>
+    </div>
+    <div class="add-box" style="margin-bottom:12px;">
+      <h3 data-ko="📊 주간 · 월간 달성률 리포트">📊 Weekly &amp; monthly report</h3>
+      <div class="report-grid" id="reportGrid"></div>
+    </div>
+    <div class="add-box">
+      <h3 data-ko="🔒 개인정보 및 데이터">🔒 Privacy &amp; data</h3>
+      <p style="margin:6px 0 10px;font-size:13.5px;color:var(--ink-muted);" data-ko="모든 습관과 체크 기록은 이 기기의 브라우저에만 저장됩니다. 서버로 전송하거나 다른 곳에 공유하지 않아요.">All habits and check records are stored only in this browser on this device. They are never sent to a server or shared with anyone.</p>
+      <div class="theme-row">
+        <a class="guide-jump privacy-link" href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer" data-ko="📄 개인정보처리방침 보기">📄 View Privacy Policy</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="guideView" class="guide-wrap hidden">
+    <div class="guide-card hidden" id="guideVideoCard" data-lang-show="ko">
+      <h3>🎬 동영상으로 쉽게 보기 (2분 6초)</h3>
+      <p style="margin-bottom:10px;color:var(--ink-muted);font-size:13.5px;">재생 버튼을 누르면 음성 안내에 맞춰 화면이 자동으로 넘어가요.</p>
+      <div style="border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--bg);">
+        <img id="guideSlideImg" src="guide_0.png" alt="사용안내 화면" style="width:100%;max-height:460px;object-fit:contain;display:block;margin:0 auto;">
+        <div style="padding:10px 12px;background:var(--surface-2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;">
+          <input type="range" id="guideSeek" min="0" max="126.72" step="0.1" value="0" style="width:100%;accent-color:var(--stamp);cursor:pointer;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button type="button" id="guidePlayBtn" class="add-btn" style="height:34px;padding:0 14px;font-size:13.5px;">▶ 재생</button>
+              <button type="button" id="guidePrevBtn" class="guide-jump" style="margin:0;padding:6px 10px;">◀</button>
+              <button type="button" id="guideNextBtn" class="guide-jump" style="margin:0;padding:6px 10px;">▶</button>
+            </div>
+            <span id="guideTimeLbl" style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--ink-muted);font-weight:700;">00:00 / 02:06</span>
+          </div>
+        </div>
+      </div>
+      <audio id="guideAudio" src="guide_audio.mp3" preload="metadata"></audio>
+    </div>
+
+    <div class="guide-hero">
+      <h2 data-i18n="gHeroTitle">📖 Jaksim365 at a glance</h2>
+      <p data-i18n="gHeroDesc">If you're new here, just follow the three steps below. Everything saves the moment you tap it, so feel free to try.</p>
+      <div class="guide-steps">
+        <div class="guide-step" data-i18n="gStep1"><strong>Step 1 · Pick a date</strong>Today is selected automatically. Tap a past date to fill in a missed check.</div>
+        <div class="guide-step" data-i18n="gStep2"><strong>Step 2 · Check your habits</strong>Tap the <span class="guide-pill">Check</span> stamp for done items, and type the number for count items.</div>
+        <div class="guide-step" data-i18n="gStep3"><strong>Step 3 · Wrap up the day</strong>Leave a one-line note at the bottom, then look over your week in the Last 7 days tab.</div>
+      </div>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gCheckTitle">✅ Checking habits &amp; goal counts</h3>
+      <ul>
+        <li data-i18n="gCheck1"><strong>Check habits:</strong> Tap the round <span class="guide-pill">Check</span> button on the right and an orange <strong>Done</strong> stamp appears. Tap again to undo if you tapped by mistake.</li>
+        <li data-i18n="gCheck2"><strong>Count habits:</strong> Type directly in the number box, or tap the <strong>+10</strong> button on the right (the step size can be changed) to add more.</li>
+        <li data-i18n="gCheck3"><strong>Target button:</strong> If you see a target number button (e.g. 100) on the left, one tap fills in the target count. <strong>Once you reach the target, the button turns orange</strong> so you can see at a glance that it's done.</li>
+      </ul>
+      <button type="button" class="guide-jump" data-jump="daily" data-ko="👉 오늘 체크 화면으로 가기">👉 Go to Today</button>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gRestTitle">⏸️ Rest days &amp; reordering</h3>
+      <ul>
+        <li data-i18n="gRest1"><strong>Rest button:</strong> On days you're sick or truly can't do a habit, tap <span class="guide-pill">Rest</span> on the right of the card. That habit is left out of the day's progress and your streak (🔥) stays safe.</li>
+        <li data-i18n="gRest2"><strong>Reordering:</strong> Press and drag the <strong>☰ handle</strong> on the left of each card up or down to change the order. (For an exact position, type a number in <span class="guide-pill">Manage · Stats</span>.)</li>
+        <li data-i18n="gRest3"><strong>Quick filters:</strong> Use the <strong>Important · To do</strong> buttons at the top to show only those items; tap again to return to All.</li>
+      </ul>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gTodoTitle">📌 Today's to-do &amp; 📝 one-line note</h3>
+      <ul>
+        <li data-i18n="gTodo1"><strong>Today's to-do:</strong> For one-off tasks that aren't daily habits (e.g. return a call, mail a letter), add them here. Tap the text or the ✎ button to edit, and mark priority with the ⭐ star.</li>
+        <li data-i18n="gTodo2"><strong>Carry over unfinished tasks:</strong> If something was left undone yesterday, a button appears so you can move them all to today in one tap.</li>
+        <li data-i18n="gTodo3"><strong>One-line note:</strong> Leave a line about today's mood or something you're grateful for in the box at the bottom.</li>
+      </ul>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gMatrixTitle">📊 Last 7 days &amp; 📅 30-day calendar</h3>
+      <ul>
+        <li data-i18n="gMatrix1"><strong>Last 7 days:</strong> See the last seven days up to the selected date in a table. To change a record, use the Today tab.</li>
+        <li data-i18n="gMatrix2"><strong>30-day calendar:</strong> Shows how well you kept up over the last 30 days by color (⬜ no record · 🟥 low · 🟨 fair · 🟩 good · 🟢 100%).</li>
+      </ul>
+      <button type="button" class="guide-jump" data-jump="matrix" style="margin-right:6px;" data-ko="👉 최근 7일 보기">👉 View last 7 days</button>
+      <button type="button" class="guide-jump" data-jump="stats" data-ko="👉 관리 · 통계 보기">👉 Manage · Stats</button>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gTipsTitle">⚙️ Add · edit · delete items &amp; tips</h3>
+      <ul>
+        <li data-i18n="gTips1">In <span class="guide-pill">Manage · Stats</span> you can <strong>add new habits</strong> and change any item's <strong>name, priority (Important/Normal), Check↔Count type, and target count</strong> at any time.</li>
+        <li data-i18n="gTips2"><strong>Ranks &amp; Today's pick:</strong> Your rank at the top rises with your progress (🌱 → 🏆 All clear!) and combo sound effects play on consecutive checks. If sound bothers you, tap <strong>🔊 Sound</strong> at the top right to mute.</li>
+      </ul>
+    </div>
+
+    <div class="guide-card">
+      <h3 data-i18n="gPiTitle">π Pi Network account &amp; privacy</h3>
+      <ul>
+        <li data-i18n="gPi1"><strong>Pi sign-in:</strong> Inside the Pi Browser you can sign in with your Pi account. Jaksim365 only asks for your Pi <strong>username</strong> — no wallet access, no payments.</li>
+        <li data-i18n="gPi2"><strong>Privacy:</strong> All records stay in this browser on this device. Read the full <a href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer" style="color:var(--stamp);font-weight:700;">Privacy Policy</a>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <span>Jaksim365</span> · <a href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer" data-ko="개인정보처리방침">Privacy Policy</a> · <span data-ko="Pi Next Hackathon 출품작">Pi Next Hackathon entry</span>
+  </footer>
+</div>
+
+<script>
+
+/* ============================================================
+   Jaksim365 — Pi Next Hackathon edition
+   - English by default, with an optional KO/EN switch
+   - Pi Network SDK v2.0 sign-in inside Pi Browser,
+     safe local-mode fallback in any other browser
+   ============================================================ */
+
+/* ---------- Language (EN default / KO optional) ---------- */
+let LANG = "en";
+try { LANG = localStorage.getItem("ui_lang") === "ko" ? "ko" : "en"; } catch (e) { LANG = "en"; }
+function L(en, ko) { return LANG === "ko" ? ko : en; }
+
+const I18N_EN = {};
+document.querySelectorAll("[data-i18n]").forEach(el => { I18N_EN[el.dataset.i18n] = el.innerHTML; });
+document.querySelectorAll("[data-ko]").forEach(el => { el.dataset.en = el.textContent; });
+document.querySelectorAll("[data-ko-html]").forEach(el => { el.dataset.enHtml = el.innerHTML; });
+document.querySelectorAll("[data-ko-placeholder]").forEach(el => { el.dataset.enPlaceholder = el.getAttribute("placeholder") || ""; });
+document.querySelectorAll("[data-ko-title]").forEach(el => { el.dataset.enTitle = el.getAttribute("title") || ""; });
+
+const I18N_KO = {
+  gHeroTitle: `📖 작심365 한눈에 보기`,
+  gHeroDesc: `처음이시라면 아래 3단계만 따라 해 보세요. 누르는 순간 자동 저장되니 마음 편히 눌러 보셔도 됩니다.`,
+  gStep1: `<strong>1단계 · 날짜 확인</strong>오늘 날짜가 자동 선택돼요. 지난 날짜를 누르면 밀린 기록도 적을 수 있어요.`,
+  gStep2: `<strong>2단계 · 습관 체크</strong>완료한 항목은 <span class="guide-pill">체크</span> 도장을 꾹 누르고, 횟수 항목은 숫자를 적어요.`,
+  gStep3: `<strong>3단계 · 하루 정리</strong>맨 아래 한 줄 메모를 적고, 최근 7일 탭에서 일주일 흐름을 살펴보세요.`,
+  gCheckTitle: `✅ 습관 체크 & 목표 횟수`,
+  gCheck1: `<strong>체크형 항목:</strong> 오른쪽 동그란 <span class="guide-pill">체크</span> 버튼을 누르면 주황색 <strong>완료</strong> 도장이 찍혀요. 실수로 눌렀다면 다시 한 번 누르면 취소됩니다.`,
+  gCheck2: `<strong>횟수 항목:</strong> 숫자 칸에 직접 적거나 오른쪽 <strong>+10</strong>(단위 변경 가능) 버튼을 눌러 더하세요.`,
+  gCheck3: `<strong>목표 횟수 버튼:</strong> 왼쪽에 목표 숫자(예: 100) 버튼이 있다면, 한 번만 눌러도 목표 횟수가 바로 들어가요. <strong>목표 이상 채우면 목표 숫자 버튼이 주황색</strong>으로 바뀌어 완료 여부를 한눈에 알 수 있습니다.`,
+  gRestTitle: `⏸️ 쉬는 날엔 '쉼' 버튼 & 순서 바꾸기`,
+  gRest1: `<strong>쉼 버튼:</strong> 몸이 안 좋거나 도저히 못 하는 날엔 카드 오른쪽의 <span class="guide-pill">쉼</span>을 눌러 주세요. 그날 달성률 계산에서 빠져서 연속 기록(🔥)이 깨지지 않아요.`,
+  gRest2: `<strong>순서 바꾸기:</strong> 각 항목 왼쪽의 <strong>☰ 손잡이</strong>를 길게 눌러 위아래로 끌면 순서를 바꿀 수 있어요. (더 정확한 순번 이동은 <span class="guide-pill">관리 · 통계</span>에서 숫자만 입력해도 됩니다.)`,
+  gRest3: `<strong>간편 필터:</strong> 상단의 <strong>중요 · 미완료</strong> 버튼을 누르면 해당 항목만 골라 볼 수 있고, 한 번 더 누르면 전체로 돌아가요.`,
+  gTodoTitle: `📌 오늘의 할 일 & 📝 한 줄 메모`,
+  gTodo1: `<strong>오늘의 할 일:</strong> 매일 반복하는 습관 말고, 오늘 꼭 처리할 일(예: 전화 받기, 우편 보내기)을 적어 두세요. 적은 내용을 누르거나 ✎ 버튼으로 바로 수정하고, ⭐ 별로 중요 표시도 할 수 있어요.`,
+  gTodo2: `<strong>어제 미완료 가져오기:</strong> 어제 끝내지 못한 할 일이 있으면 버튼이 떠서 한 번에 오늘로 옮겨 올 수 있어요.`,
+  gTodo3: `<strong>오늘 한 줄 메모:</strong> 맨 아래 칸에 오늘 기분이나 감사한 일을 한 줄 남겨 보세요.`,
+  gMatrixTitle: `📊 최근 7일 & 📅 30일 달성 캘린더`,
+  gMatrix1: `<strong>최근 7일:</strong> 선택한 날짜까지 최근 7일 치 습관 기록을 표로 한눈에 확인해요. 실적 수정은 오늘 체크 화면에서 할 수 있습니다.`,
+  gMatrix2: `<strong>30일 달성 캘린더:</strong> 최근 30일 동안 얼마나 지켰는지 색깔(⬜ 기록 없음 · 🟥 조금 · 🟨 보통 · 🟩 대부분 · 🟢 100%)로 보여 줘요.`,
+  gTipsTitle: `⚙️ 항목 추가 · 수정 · 삭제 & 팁`,
+  gTips1: `<span class="guide-pill">관리 · 통계</span>에서 <strong>새 습관을 추가</strong>하거나, 기존 항목의 <strong>이름·중요도(중요/일반)·체크형↔횟수형·목표 횟수</strong>를 언제든 바꿀 수 있어요.`,
+  gTips2: `<strong>등급 & 오늘의 픽:</strong> 달성률이 오를수록 상단 등급(🌱 → 🏆 올클리어!)이 올라가고, 연속 체크하면 콤보 효과음이 나와요. 소리가 부담스러우면 오른쪽 위 <strong>🔊 소리</strong> 버튼을 눌러 무음으로 바꾸세요.`,
+  gPiTitle: `π 파이 네트워크 계정 & 개인정보`,
+  gPi1: `<strong>파이 로그인:</strong> Pi Browser 안에서 파이 계정으로 로그인할 수 있어요. 작심365는 파이 <strong>사용자 이름</strong>만 요청합니다 — 지갑 접근이나 결제는 없습니다.`,
+  gPi2: `<strong>개인정보:</strong> 모든 기록은 이 기기의 브라우저에만 저장됩니다. 전체 <a href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침</a>을 확인하세요.`
+};
+
+const MONTHS_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function monthName(dateStr) { return MONTHS_EN[Number(dateStr.split("-")[1]) - 1]; }
+function fmtBestDay(dateStr) {
+  if (LANG === "ko") return `${Number(dateStr.split("-")[2])}일(${getDow(dateStr)})`;
+  return `${monthName(dateStr)} ${Number(dateStr.split("-")[2])} (${getDow(dateStr)})`;
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = L("Jaksim365 — Daily Habit Tracker", "작심365 — 매일 습관 체크");
+  const titleEl = document.getElementById("appTitle");
+  if (titleEl) {
+    titleEl.innerHTML = (LANG === "ko" ? "작심" : "Jaksim") +
+      '<span style="font-family:\'Pretendard\',sans-serif;font-weight:900;letter-spacing:-0.02em;"><span style="color:#E11D48;">3</span><span style="color:#2563EB;">6</span><span style="color:#EAB308;">5</span></span>';
+  }
+  document.querySelectorAll("[data-ko]").forEach(el => { el.textContent = LANG === "ko" ? el.dataset.ko : el.dataset.en; });
+  document.querySelectorAll("[data-ko-html]").forEach(el => { el.innerHTML = LANG === "ko" ? el.dataset.koHtml : el.dataset.enHtml; });
+  document.querySelectorAll("[data-ko-placeholder]").forEach(el => { el.setAttribute("placeholder", LANG === "ko" ? el.dataset.koPlaceholder : el.dataset.enPlaceholder); });
+  document.querySelectorAll("[data-ko-title]").forEach(el => { el.setAttribute("title", LANG === "ko" ? el.dataset.koTitle : el.dataset.enTitle); });
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.dataset.i18n;
+    if (I18N_KO[k] !== undefined) el.innerHTML = LANG === "ko" ? I18N_KO[k] : I18N_EN[k];
+  });
+  document.querySelectorAll("[data-lang-show]").forEach(el => { el.classList.toggle("hidden", el.dataset.langShow !== LANG); });
+  const lb = document.getElementById("langBtn");
+  if (lb) {
+    lb.textContent = LANG === "ko" ? "🌐 English" : "🌐 한국어";
+    lb.setAttribute("title", LANG === "ko" ? "Switch to English" : "한국어로 전환");
+  }
+  if (typeof window.resetGuidePlayLabel === "function") window.resetGuidePlayLabel();
+}
+
+function toggleLang() {
+  LANG = LANG === "ko" ? "en" : "ko";
+  try { localStorage.setItem("ui_lang", LANG); } catch (e) {}
+  const ga = document.getElementById("guideAudio");
+  if (ga && !ga.paused) ga.pause();
+  applyLang();
+  if (typeof applyTheme === "function") applyTheme();
+  updatePiUi();
+  renderAll();
+  showToast(L("Switched to English.", "한국어로 전환했어요."));
+}
+
+/* ---------- Pi Network SDK v2.0 ---------- */
+const PI_USERNAME_KEY = "jaksim365_pi_username";
+let piInBrowser = false;
+let piInitialized = false;
+let piAuthPending = false;
+let piInitPromise = null;
+
+function isPiBrowserEnv() {
+  try { return /PiBrowser|Pi Browser/i.test(navigator.userAgent || ""); } catch (e) { return false; }
+}
+// Pi.authenticate() always receives this callback. Jaksim365 takes no Pi payments,
+// so an incomplete payment (if ever reported) is only logged.
+function onIncompletePaymentFound(payment) {
+  console.log("[Jaksim365] Incomplete Pi payment found:", payment);
+}
+function getPiUsername() {
+  try { return localStorage.getItem(PI_USERNAME_KEY) || ""; } catch (e) { return ""; }
+}
+function extractPiUsername(auth) {
+  if (!auth) return "";
+  if (typeof auth === "string") return auth;
+  if (auth.user && auth.user.username) return auth.user.username;
+  if (auth.username) return auth.username;
+  return "";
+}
+async function initPiSdk() {
+  piInBrowser = isPiBrowserEnv() && !!(window.Pi && typeof window.Pi.init === "function" && typeof window.Pi.authenticate === "function");
+  if (!piInBrowser) { piInitialized = false; updatePiUi(); return; }
+  updatePiUi(); // show "Pi Browser · connecting" while Pi.init settles
+  try {
+    // Production (Pi Browser mainnet) uses { version: "2.0" }. For the Pi Sandbox
+    // (sandbox.minepi.com) pass { version: "2.0", sandbox: true } instead.
+    if (!piInitPromise) piInitPromise = window.Pi.init({ version: "2.0" });
+    await piInitPromise;
+    piInitialized = true;
+  } catch (err) {
+    piInitialized = false;
+    console.warn("[Jaksim365] Pi.init failed:", err);
+  }
+  updatePiUi();
+}
+async function piSignIn() {
+  if (piAuthPending) return;
+  if (!piInBrowser) {
+    showToast(L("Pi sign-in works inside the Pi Browser. You're in local mode now.", "파이 로그인은 Pi Browser 안에서 동작해요. 지금은 로컬 모드입니다."));
+    return;
+  }
+  if (!piInitialized) {
+    try {
+      if (!piInitPromise) piInitPromise = window.Pi.init({ version: "2.0" });
+      await piInitPromise;
+      piInitialized = true;
+    } catch (err) { console.warn("[Jaksim365] Pi.init failed:", err); }
+  }
+  if (!piInitialized) {
+    showToast(L("Could not reach Pi Network. You can keep using local mode.", "파이 네트워크에 연결하지 못했어요. 로컬 모드로 계속 사용할 수 있어요."));
+    updatePiUi();
+    return;
+  }
+  piAuthPending = true;
+  updatePiUi();
+  try {
+    // Only the "username" scope is requested: no payments, no wallet access.
+    // The access token is not stored on this static site; a backend would verify it
+    // via GET https://api.minepi.com/v2/me before trusting the identity.
+    const auth = await window.Pi.authenticate(['username'], onIncompletePaymentFound);
+    const username = extractPiUsername(auth);
+    if (!username) throw new Error("no_username");
+    try { localStorage.setItem(PI_USERNAME_KEY, username); } catch (e) {}
+    showToast(L(`Signed in with Pi as @${username}`, `@${username} 파이 계정으로 로그인했어요`));
+  } catch (err) {
+    const msg = String((err && (err.message || err)) || "");
+    if (/cancel/i.test(msg)) {
+      showToast(L("Pi sign-in was cancelled.", "파이 로그인을 취소했어요."));
+    } else {
+      console.warn("[Jaksim365] Pi.authenticate failed:", err);
+      showToast(L("Pi sign-in didn't complete. You can keep using local mode.", "파이 로그인을 마치지 못했어요. 로컬 모드로 계속 사용할 수 있어요."));
+    }
+  }
+  piAuthPending = false;
+  updatePiUi();
+}
+function piSignOut() {
+  try { localStorage.removeItem(PI_USERNAME_KEY); } catch (e) {}
+  showToast(L("Signed out of Pi. Local records stay on this device.", "파이 로그아웃했어요. 기록은 이 기기에 그대로 남아 있어요."));
+  updatePiUi();
+  renderAll();
+}
+function updatePiUi() {
+  const card = document.getElementById("piCard");
+  if (!card) return;
+  const badge = document.getElementById("piBadge");
+  const desc = document.getElementById("piDesc");
+  const inBtn = document.getElementById("piSignInBtn");
+  const outBtn = document.getElementById("piSignOutBtn");
+  const username = getPiUsername();
+  const signedIn = !!username;
+  card.classList.toggle("signed-in", signedIn);
+  outBtn.classList.toggle("hidden", !signedIn);
+  inBtn.classList.toggle("hidden", signedIn);
+  outBtn.textContent = L("Sign out", "로그아웃");
+  if (signedIn) {
+    badge.textContent = L("Pi connected", "파이 연결됨");
+    badge.className = "pi-badge connected";
+    desc.innerHTML = L(
+      `Signed in as <strong>@${escapeHtml(username)}</strong>. Your habits and checks are saved on this device.`,
+      `<strong>@${escapeHtml(username)}</strong> 계정으로 로그인했어요. 습관과 체크 기록은 이 기기에 저장됩니다.`
+    );
+    inBtn.textContent = L("π Signed in", "π 로그인됨");
+  } else if (piInBrowser && piInitialized) {
+    badge.textContent = L("Pi Browser", "Pi Browser");
+    badge.className = "pi-badge ready";
+    desc.textContent = L(
+      "Sign in with your Pi account to connect your Pi username. Only your username is requested — no wallet access, no payments.",
+      "파이 계정으로 로그인해 사용자 이름을 연결하세요. 사용자 이름만 요청하며 지갑 접근이나 결제는 없습니다."
+    );
+    inBtn.textContent = piAuthPending ? L("π Connecting…", "π 연결 중…") : L("π Sign in with Pi", "π 파이로 로그인");
+  } else if (piInBrowser) {
+    badge.textContent = L("Pi Browser · local mode", "Pi Browser · 로컬 모드");
+    badge.className = "pi-badge";
+    desc.textContent = L(
+      "Still connecting to Pi Network. You can keep using Jaksim365 in local mode in the meantime.",
+      "파이 네트워크에 연결하는 중이에요. 그동안 로컬 모드로 작심365를 계속 사용할 수 있어요."
+    );
+    inBtn.textContent = L("π Sign in with Pi", "π 파이로 로그인");
+  } else {
+    badge.textContent = L("Local mode", "로컬 모드");
+    badge.className = "pi-badge";
+    desc.textContent = L(
+      "You're in local mode — everything works without signing in. Open Jaksim365 inside the Pi Browser to sign in with your Pi account (username only, no payments).",
+      "지금은 로컬 모드예요 — 로그인 없이도 모든 기능이 동작합니다. Pi Browser 안에서 열면 파이 계정으로 로그인할 수 있어요(사용자 이름만, 결제 없음)."
+    );
+    inBtn.textContent = L("π Sign in with Pi", "π 파이로 로그인");
+  }
+  inBtn.onclick = piSignIn;
+  outBtn.onclick = piSignOut;
+}
+
+const BASE_HABITS = [
+  { id: 1, sector: "body", name: "Drink 2L of water", nameKo: "물 2리터 마시기", type: "yn" },
+  { id: 2, sector: "body", name: "Take vitamin C", nameKo: "비타민C 섭취하기", type: "yn" },
+  { id: 3, sector: "body", name: "Slow jogging", nameKo: "슬로우 조깅하기", type: "yn" },
+  { id: 4, sector: "body", name: "Squats", nameKo: "스쿼트 하기", type: "count", target: 30 },
+  { id: 5, sector: "mind", name: "Give compliments", nameKo: "칭찬하기", type: "count", target: 3 },
+  { id: 6, sector: "body", name: "Walk 10,000 steps", nameKo: "만보 걷기", type: "count", target: 10000 },
+  { id: 7, sector: "body", name: "Take the stairs", nameKo: "계단 오르기", type: "yn", prio: "high" },
+  { id: 8, sector: "body", name: "Use public transit", nameKo: "대중교통 이용하기", type: "yn" },
+  { id: 9, sector: "mind", name: "Call family or friends", nameKo: "가족/친구 안부전화하기", type: "yn" },
+  { id: 10, sector: "body", name: "Sleep before 11 PM", nameKo: "11시 전 취침하기", type: "yn", prio: "high" }
+];
+
+function getCustomHabits() {
+  try {
+    const raw = localStorage.getItem("custom_habits");
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function getHiddenIds() {
+  try {
+    const raw = localStorage.getItem("hidden_habits");
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function getHabitOrder() {
+  try {
+    const raw = localStorage.getItem("habit_order");
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function defaultStepForTarget(target) {
+  const t = Number(target);
+  if (!t || t < 10) return 1;
+  if (t < 30) return 5;
+  if (t < 500) return 10;
+  if (t < 2000) return 100;
+  if (t < 5000) return 500;
+  return 1000;
+}
+
+function getAllHabits() {
+  const hidden = new Set(getHiddenIds());
+  const list = [...BASE_HABITS, ...getCustomHabits()]
+    .filter(h => !hidden.has(h.id))
+    .map(h => {
+      const savedType = localStorage.getItem(`type:${h.id}`);
+      const type = (savedType === "yn" || savedType === "count") ? savedType : h.type;
+      const savedSector = localStorage.getItem(`sector:${h.id}`);
+      const sector = (savedSector === "body" || savedSector === "mind") ? savedSector : h.sector;
+      const savedPrio = localStorage.getItem(`prio:${h.id}`);
+      const prio = (savedPrio === "high" || savedPrio === "mid") ? savedPrio : (h.prio || "mid");
+      const savedName = localStorage.getItem(`name:${h.id}`);
+      const defaultName = L(h.name, h.nameKo || h.name);
+      const name = (savedName && savedName.trim()) ? savedName.trim() : defaultName;
+      const savedTime = localStorage.getItem(`time:${h.id}`);
+      const timeSlot = (savedTime === "morning" || savedTime === "day" || savedTime === "evening") ? savedTime : (h.timeSlot || "all");
+      let target = h.target;
+      let step = 10;
+      if (type === "count") {
+        const savedTarget = localStorage.getItem(`target:${h.id}`);
+        if (savedTarget && Number(savedTarget) > 0) target = Number(savedTarget);
+        const savedStep = localStorage.getItem(`step:${h.id}`);
+        step = (savedStep && Number(savedStep) > 0) ? Number(savedStep) : defaultStepForTarget(target);
+      }
+      return { ...h, name, sector, type, prio, timeSlot, target, step };
+    });
+  const order = getHabitOrder();
+  if (!order.length) return list;
+  const pos = new Map(order.map((id, i) => [id, i]));
+  return [...list].sort((a, b) => (pos.get(a.id) ?? 9999) - (pos.get(b.id) ?? 9999));
+}
+function moveHabitTo(id, targetPos1Based) {
+  const list = getAllHabits().map(h => h.id);
+  const from = list.indexOf(id);
+  const to = Math.max(0, Math.min(list.length - 1, targetPos1Based - 1));
+  if (from < 0 || from === to) return;
+  list.splice(from, 1);
+  list.splice(to, 0, id);
+  localStorage.setItem("habit_order", JSON.stringify(list));
+  renderAll();
+}
+let pendingDeleteId = null;
+function deleteHabit(id) {
+  const custom = getCustomHabits();
+  if (custom.some(h => h.id === id)) {
+    localStorage.setItem("custom_habits", JSON.stringify(custom.filter(h => h.id !== id)));
+  } else {
+    const hidden = new Set(getHiddenIds());
+    hidden.add(id);
+    localStorage.setItem("hidden_habits", JSON.stringify([...hidden]));
+  }
+  pendingDeleteId = null;
+  renderAll();
+}
+
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function addDays(dateStr, delta) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return fmtDate(dt);
+}
+function getDow(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const names = LANG === "ko"
+    ? ["일","월","화","수","목","금","토"]
+    : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  return names[new Date(y, m - 1, d).getDay()];
+}
+
+const TODAY = fmtDate(new Date());
+let selectedDate = sessionStorage.getItem("selDate") || TODAY;
+let weekStart = sessionStorage.getItem("weekStart") || addDays(TODAY, -3);
+let currentMode = sessionStorage.getItem("mode") || "daily";
+let currentFilter = "all";
+let soundOn = sessionStorage.getItem("soundOn") !== "0";
+let comboCount = 0;
+let lastCheckAt = 0;
+let comboTimer = null;
+let lastStampedId = null;
+
+function playTone(combo, isMilestone) {
+  if (!soundOn) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    const ctx = new AC();
+    const now = ctx.currentTime;
+    const notes = isMilestone
+      ? [523.25, 659.25, 783.99, 1046.5]
+      : [440 * Math.pow(1.06, Math.min(combo, 10)), 587.33 * Math.pow(1.06, Math.min(combo, 10))];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = isMilestone ? "triangle" : "sine";
+      osc.frequency.setValueAtTime(freq, now + i * 0.065);
+      gain.gain.setValueAtTime(0.001, now + i * 0.065);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.065 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.18);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.065);
+      osc.stop(now + i * 0.065 + 0.2);
+    });
+    setTimeout(() => ctx.close().catch(() => {}), 700);
+  } catch {}
+}
+
+function launchConfetti(x, y, count) {
+  const colors = ["#D96B27", "#1E5631", "#1D63D8", "#F2B705", "#E85D75"];
+  const cx = x ?? window.innerWidth / 2;
+  const cy = y ?? window.innerHeight / 3;
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti-piece";
+    const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+    const dist = 45 + Math.random() * 85;
+    el.style.left = `${cx}px`;
+    el.style.top = `${cy}px`;
+    el.style.background = colors[i % colors.length];
+    el.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    el.style.setProperty("--ty", `${Math.sin(angle) * dist + 25}px`);
+    el.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 360)}deg`);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 980);
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById("comboToast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(comboTimer);
+  comboTimer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+
+function celebrateCheck(id, ev) {
+  const now = Date.now();
+  comboCount = (now - lastCheckAt < 15000) ? comboCount + 1 : 1;
+  lastCheckAt = now;
+  lastStampedId = id;
+
+  const habits = getAllHabits();
+  const doneCount = habits.filter(h => isDone(h, getVal(selectedDate, h.id))).length;
+  const pct = habits.length ? Math.round((doneCount / habits.length) * 100) : 0;
+  const milestone = pct === 100 || pct === 50;
+
+  const rect = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : null;
+  const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+  const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 3;
+
+  playTone(comboCount, milestone);
+  launchConfetti(x, y, pct === 100 ? 36 : 12);
+
+  if (pct === 100) showToast(L("🏆 All done today! Perfect!", "🏆 오늘 루틴 올클리어! 완벽해요!"));
+  else if (comboCount >= 2) showToast(L(`🔥 ${comboCount} combo! Keep the momentum!`, `🔥 ${comboCount}콤보! 기세 좋아요!`));
+  else if (pct >= 50 && doneCount === Math.ceil(habits.length / 2)) showToast(L("🚀 Halfway there already!", "🚀 벌써 절반 돌파!"));
+}
+
+function getLuckyHabit(habits) {
+  if (!habits.length) return null;
+  const seed = selectedDate.split("-").reduce((a, b) => a + Number(b), 0);
+  return habits[(seed * 7) % habits.length];
+}
+
+function getRankLabel(pct) {
+  if (pct === 0) return L("🌱 Not started", "🌱 시작 전");
+  if (pct < 20) return L("🔥 First step", "🔥 첫걸음");
+  if (pct < 50) return L("⚡ Building momentum", "⚡ 탄력 붙음");
+  if (pct < 80) return L("🚀 On a roll", "🚀 기세 등등");
+  if (pct < 100) return L("🌟 Almost there!", "🌟 거의 다 왔다!");
+  return L("🏆 All clear today!", "🏆 오늘 루틴 올클리어!");
+}
+
+function keyFor(dateStr, id) {
+  return `h:${dateStr}:${id}`;
+}
+function skipKeyFor(dateStr, id) {
+  return `skip:${dateStr}:${id}`;
+}
+function isSkipped(dateStr, id) {
+  return localStorage.getItem(skipKeyFor(dateStr, id)) === "1";
+}
+function toggleSkip(dateStr, id) {
+  if (isSkipped(dateStr, id)) localStorage.removeItem(skipKeyFor(dateStr, id));
+  else localStorage.setItem(skipKeyFor(dateStr, id), "1");
+}
+function getHabitStreak(habit) {
+  let streak = 0;
+  let cur = selectedDate;
+  for (let i = 0; i < 180; i++) {
+    if (isSkipped(cur, habit.id)) {
+      cur = addDays(cur, -1);
+      continue;
+    }
+    if (isDone(habit, getVal(cur, habit.id))) {
+      streak++;
+      cur = addDays(cur, -1);
+    } else {
+      if (i === 0 && cur === TODAY) {
+        cur = addDays(cur, -1);
+        continue;
+      }
+      break;
+    }
+  }
+  return streak;
+}
+const TIME_LABELS = { all: "Anytime", morning: "🌅 Morning", day: "☀️ Daytime", evening: "🌙 Evening" };
+
+function getAllTodos() {
+  const list = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("todo:")) {
+      try {
+        const obj = JSON.parse(localStorage.getItem(k));
+        if (obj && obj.id) list.push(obj);
+      } catch {}
+    }
+  }
+  return list.sort((a, b) => (b.prio ? 1 : 0) - (a.prio ? 1 : 0) || (a.done ? 1 : 0) - (b.done ? 1 : 0) || a.id.localeCompare(b.id));
+}
+function saveTodo(obj) {
+  localStorage.setItem(`todo:${obj.id}`, JSON.stringify(obj));
+}
+function deleteTodo(id) {
+  localStorage.removeItem(`todo:${id}`);
+}
+let todoCollapsed = sessionStorage.getItem("todoCollapsed") === "1";
+let editingTodoId = null;
+
+function renderTodos() {
+  const all = getAllTodos();
+  const todayTodos = all.filter(t => t.date === selectedDate);
+  const oldPending = all.filter(t => t.date < selectedDate && !t.done);
+  const doneCnt = todayTodos.filter(t => t.done).length;
+  document.getElementById("todoCount").textContent = `${doneCnt}/${todayTodos.length}`;
+  document.getElementById("todoBody").classList.toggle("hidden", todoCollapsed);
+  document.getElementById("todoArrow").textContent = todoCollapsed ? L("Expand ▸", "펼치기 ▸") : L("Collapse ▾", "접기 ▾");
+
+  const listEl = document.getElementById("todoList");
+  listEl.innerHTML = "";
+  todayTodos.forEach(t => {
+    const row = document.createElement("div");
+    row.className = `todo-item ${t.done ? "done" : ""}`;
+    if (editingTodoId === t.id) {
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "todo-edit-inp";
+      inp.value = t.text;
+      const commitEdit = () => {
+        const next = inp.value.trim();
+        if (next) {
+          t.text = next;
+          saveTodo(t);
+        }
+        editingTodoId = null;
+        renderTodos();
+      };
+      inp.onkeydown = (ev) => {
+        if (ev.key === "Enter") commitEdit();
+        else if (ev.key === "Escape") {
+          editingTodoId = null;
+          renderTodos();
+        }
+      };
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "todo-edit-save";
+      saveBtn.textContent = L("Save", "저장");
+      saveBtn.onclick = commitEdit;
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "todo-edit-cancel";
+      cancelBtn.textContent = L("Cancel", "취소");
+      cancelBtn.onclick = () => {
+        editingTodoId = null;
+        renderTodos();
+      };
+      row.appendChild(inp);
+      row.appendChild(saveBtn);
+      row.appendChild(cancelBtn);
+      listEl.appendChild(row);
+      setTimeout(() => { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 0);
+      return;
+    }
+
+    const chk = document.createElement("button");
+    chk.type = "button";
+    chk.className = `todo-chk ${t.done ? "checked" : ""}`;
+    chk.textContent = t.done ? "✓" : "";
+    chk.onclick = (ev) => {
+      t.done = !t.done;
+      saveTodo(t);
+      if (t.done) {
+        playTone(2, false);
+        const r = chk.getBoundingClientRect();
+        launchConfetti(r.left + r.width / 2, r.top + r.height / 2, 10);
+      }
+      renderTodos();
+    };
+    const txt = document.createElement("span");
+    txt.className = `todo-text ${t.prio ? "prio-high" : ""}`;
+    txt.textContent = t.text;
+    txt.title = L("Tap to edit", "눌러서 내용 수정");
+    txt.onclick = () => {
+      editingTodoId = t.id;
+      renderTodos();
+    };
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "todo-edit";
+    editBtn.textContent = "✎";
+    editBtn.title = L("Edit", "수정");
+    editBtn.onclick = () => {
+      editingTodoId = t.id;
+      renderTodos();
+    };
+    const star = document.createElement("button");
+    star.type = "button";
+    star.className = `todo-star ${t.prio ? "on" : ""}`;
+    star.textContent = t.prio ? "★" : "☆";
+    star.title = L("Mark as important", "중요 표시");
+    star.onclick = () => {
+      t.prio = !t.prio;
+      saveTodo(t);
+      renderTodos();
+    };
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "todo-del";
+    del.textContent = "✕";
+    del.title = L("Delete", "삭제");
+    del.onclick = () => {
+      deleteTodo(t.id);
+      renderTodos();
+    };
+    row.appendChild(chk);
+    row.appendChild(txt);
+    row.appendChild(editBtn);
+    row.appendChild(star);
+    row.appendChild(del);
+    listEl.appendChild(row);
+  });
+
+  const carryBtn = document.getElementById("carryTodoBtn");
+  if (oldPending.length > 0 && selectedDate >= TODAY) {
+    carryBtn.classList.remove("hidden");
+    carryBtn.textContent = L(
+      `↪ Bring ${oldPending.length} unfinished to-do${oldPending.length === 1 ? "" : "s"} to ${selectedDate === TODAY ? "today" : "this day"}`,
+      `↪ 이전 미완료 할 일 ${oldPending.length}건 ${selectedDate === TODAY ? "오늘" : "이 날"}로 가져오기`
+    );
+    carryBtn.onclick = () => {
+      oldPending.forEach(t => {
+        t.date = selectedDate;
+        saveTodo(t);
+      });
+      renderTodos();
+    };
+  } else {
+    carryBtn.classList.add("hidden");
+  }
+}
+
+function renderMemo() {
+  const inp = document.getElementById("dailyMemo");
+  const status = document.getElementById("memoSaved");
+  inp.value = localStorage.getItem(`memo:${selectedDate}`) || "";
+  status.textContent = inp.value ? L("Saved", "저장됨") : "";
+}
+function getVal(dateStr, id) {
+  return localStorage.getItem(keyFor(dateStr, id));
+}
+function setVal(dateStr, id, val) {
+  if (val === null || val === "" || val === "0") {
+    localStorage.removeItem(keyFor(dateStr, id));
+  } else {
+    localStorage.setItem(keyFor(dateStr, id), String(val));
+  }
+}
+function isDone(habit, val) {
+  if (!val) return false;
+  if (habit.type === "yn") return val === "1";
+  return Number(val) > 0;
+}
+
+function renderHeader() {
+  const habits = getAllHabits();
+  let doneCount = 0;
+  let activeCount = 0;
+  for (const h of habits) {
+    if (isSkipped(selectedDate, h.id)) continue;
+    activeCount++;
+    const ok = isDone(h, getVal(selectedDate, h.id));
+    if (ok) doneCount++;
+  }
+  const circ = 163.36;
+  const pct = activeCount ? doneCount / activeCount : 0;
+  document.getElementById("ringFg").style.strokeDashoffset = String(circ * (1 - pct));
+  document.getElementById("ringText").innerHTML = `${doneCount}/${activeCount}<span>${L("Done", "완료")}</span>`;
+
+  const [, m, d] = selectedDate.split("-");
+  let dateLabel;
+  if (LANG === "ko") {
+    const tag = selectedDate === TODAY ? "오늘 · " : "";
+    dateLabel = `${tag}${Number(m)}월 ${Number(d)}일(${getDow(selectedDate)})`;
+  } else {
+    const tag = selectedDate === TODAY ? "Today · " : "";
+    dateLabel = `${tag}${MONTHS_EN[Number(m) - 1]} ${Number(d)} (${getDow(selectedDate)})`;
+  }
+  document.getElementById("selectedLabel").textContent = dateLabel;
+
+  const goTodayBtn = document.getElementById("goTodayBtn");
+  if (goTodayBtn) goTodayBtn.classList.toggle("is-today", selectedDate === TODAY);
+
+  const pctInt = Math.round(pct * 100);
+  document.getElementById("rankBadge").textContent = `${getRankLabel(pctInt)} (${pctInt}%)`;
+  const lucky = getLuckyHabit(habits);
+  let luckyDone = false;
+  const luckyBtn = document.getElementById("luckyChip");
+  if (lucky) {
+    luckyDone = isDone(lucky, getVal(selectedDate, lucky.id));
+    luckyBtn.className = `lucky-chip${luckyDone ? " cleared" : ""}`;
+    luckyBtn.textContent = luckyDone
+      ? L(`✨ Today's pick done: ${lucky.name}`, `✨ 오늘의 픽 완료: ${lucky.name}`)
+      : L(`🎯 Today's pick: ${lucky.name}`, `🎯 오늘의 픽: ${lucky.name}`);
+    luckyBtn.onclick = () => {
+      if (currentMode !== "daily") {
+        currentMode = "daily";
+        sessionStorage.setItem("mode", "daily");
+        document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x.dataset.mode === "daily"));
+      }
+      if (currentFilter !== "all") {
+        currentFilter = "all";
+        document.querySelectorAll(".f-pill").forEach(x => x.classList.toggle("active", x.dataset.filter === "all"));
+      }
+      renderAll();
+      const targetCard = document.querySelector(`.h-card[data-id="${lucky.id}"]`);
+      if (targetCard) {
+        targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        targetCard.classList.remove("flash");
+        void targetCard.offsetWidth;
+        targetCard.classList.add("flash");
+      }
+    };
+  }
+  updateFortuneAndShield(pctInt, luckyDone);
+  const soundBtn = document.getElementById("soundBtn");
+  soundBtn.textContent = soundOn ? L("🔊 Sound", "🔊 소리") : L("🔇 Muted", "🔇 무음");
+  soundBtn.onclick = () => {
+    soundOn = !soundOn;
+    sessionStorage.setItem("soundOn", soundOn ? "1" : "0");
+    soundBtn.textContent = soundOn ? L("🔊 Sound", "🔊 소리") : L("🔇 Muted", "🔇 무음");
+    if (soundOn) playTone(1, false);
+  };
+
+  const strip = document.getElementById("dayStrip");
+  strip.innerHTML = "";
+  for (let i = 0; i < 7; i++) {
+    const ds = addDays(weekStart, i);
+    const dayNum = Number(ds.split("-")[2]);
+    let dc = 0;
+    for (const h of habits) if (isDone(h, getVal(ds, h.id))) dc++;
+    const btn = document.createElement("button");
+    btn.className = "day-pill" +
+      (ds === selectedDate ? " active" : "") +
+      (dc === habits.length && habits.length > 0 ? " all-done" : dc > 0 ? " has-some" : "");
+    btn.innerHTML = `<div class="dow">${getDow(ds)}</div><div class="dom">${dayNum}</div><div class="dot"></div>`;
+    btn.onclick = () => {
+      selectedDate = ds;
+      sessionStorage.setItem("selDate", ds);
+      renderAll();
+    };
+    strip.appendChild(btn);
+  }
+}
+
+const FORTUNES = [
+  { en: "A single drop wears through stone — today's one check shapes tomorrow's you.", ko: "작은 물방울이 바위를 뚫듯, 오늘의 체크 하나가 내일의 나를 바꿉니다." },
+  { en: "A day that keeps going takes you further than a perfect day.", ko: "완벽한 하루보다 멈추지 않는 하루가 훨씬 멀리 데려다줍니다." },
+  { en: "Today's sweat never betrays you. You're already halfway there!", ko: "오늘의 땀방울은 배신하지 않아요. 이미 절반은 이긴 셈이에요!" },
+  { en: "A feel-good routine is the best armor for a solid day.", ko: "기분 좋은 루틴은 하루를 단단하게 만드는 최고의 갑옷입니다." },
+  { en: "The record you've built so far is cheering for you today.", ko: "지금까지 쌓아온 기록들이 오늘의 당신을 응원하고 있어요." },
+  { en: "No need to compare with others. One step ahead of yesterday's you is enough.", ko: "남과 비교할 필요 없어요. 어제의 나보다 한 걸음 앞섰다면 충분합니다." },
+  { en: "Consistency is the talent that makes an ordinary person extraordinary.", ko: "꾸준함은 평범한 사람을 가장 특별하게 만드는 재능입니다." },
+  { en: "The first small habit you complete today sets the pace for the whole day.", ko: "오늘 가장 먼저 해낸 작은 습관이 하루 전체의 기세를 결정해요." },
+  { en: "A lighter body brings a clearer mind. You're doing great today!", ko: "몸이 가벼워지면 생각도 맑아집니다. 오늘도 아주 잘하고 계세요!" },
+  { en: "One more check at the moment you want to quit — that's where skill is built.", ko: "포기하고 싶은 순간에 한 번만 더 체크하면, 그게 바로 실력이 됩니다." },
+  { en: "Luck comes to those who prepare, and a routine is preparation by another name.", ko: "행운은 준비된 사람에게 찾아오고, 루틴은 그 준비의 이름입니다." },
+  { en: "Another lovely flower planted in the garden of your mind today.", ko: "오늘 하루도 내 마음의 정원에 멋진 꽃 한 송이를 심었네요." },
+  { en: "A journey of a thousand miles starts with one step; 365 days start with today's check.", ko: "천 리 길도 한 걸음부터, 365일도 오늘의 이 한 번부터 시작됩니다." },
+  { en: "Give yourself a round of applause! Showing up like this is real strength.", ko: "스스로에게 박수 쳐 주세요! 이렇게 챙기는 것 자체가 대단한 힘이에요." }
+];
+let fortuneOpen = false;
+function updateFortuneAndShield(pctInt, luckyDone) {
+  const fBtn = document.getElementById("fortuneChip");
+  const fCard = document.getElementById("fortuneCard");
+  if (fBtn && fCard) {
+    const ready = pctInt >= 50 || luckyDone;
+    fBtn.className = `sound-btn fortune-chip ${ready ? "ready" : "locked"}`;
+    fBtn.textContent = ready ? L("🥠 Open fortune cookie", "🥠 포춘쿠키 열기") : L("🥠 Fortune cookie", "🥠 포춘쿠키");
+    fBtn.onclick = () => {
+      if (!ready) {
+        showToast(L("Reach 50% or complete Today's pick to open it!", "달성률 50% 또는 '오늘의 픽' 완료 시 열려요!"));
+        return;
+      }
+      fortuneOpen = !fortuneOpen;
+      renderFortuneCard();
+    };
+    if (!ready) fortuneOpen = false;
+    renderFortuneCard();
+  }
+  const sBtn = document.getElementById("shieldChip");
+  if (sBtn) {
+    const used = !!localStorage.getItem("shield:" + weekStart);
+    sBtn.className = `sound-btn shield-chip ${used ? "used" : ""}`;
+    sBtn.textContent = used ? "🛡️ 0/1" : "🛡️ 1/1";
+    sBtn.onclick = () => {
+      showToast(used
+        ? L("You've already used this week's shield! It recharges next week.", "이번 주 방패는 이미 사용했어요! 다음 주에 충전돼요.")
+        : L("You have 1 weekly shield. Marking a habit as Rest protects your streak automatically.", "이번 주 방패 1장 보유 중! '쉼'을 누르면 자동 보호돼요."));
+    };
+  }
+}
+function renderFortuneCard() {
+  const fCard = document.getElementById("fortuneCard");
+  if (!fCard) return;
+  if (!fortuneOpen) { fCard.classList.add("hidden"); return; }
+  const seed = selectedDate.split("-").reduce((a, b) => a + Number(b), 0);
+  const f = FORTUNES[(seed * 13) % FORTUNES.length];
+  const msg = LANG === "ko" ? f.ko : f.en;
+  fCard.classList.remove("hidden");
+  fCard.innerHTML = `<div><div class="fortune-body">🥠 ${msg}</div><div class="fortune-sub">${L(`${selectedDate} · Today's fortune`, `${selectedDate} 오늘의 포춘 한마디`)}</div></div><button type="button" class="guide-jump" style="margin:0;padding:4px 10px;font-size:12px;" onclick="fortuneOpen=false;renderFortuneCard();">${L("Close", "닫기")}</button>`;
+}
+
+function renderDaily() {
+  const container = document.getElementById("dailyView");
+  const allHabits = getAllHabits();
+  const allPosMap = new Map(allHabits.map((h, i) => [h.id, i + 1]));
+  const habits = allHabits.filter(h => {
+    if (currentFilter === "high") return h.prio === "high";
+    if (currentFilter === "todo") return !isDone(h, getVal(selectedDate, h.id)) && !isSkipped(selectedDate, h.id);
+    return true;
+  });
+
+  container.innerHTML = "";
+  habits.forEach((h) => {
+    const val = getVal(selectedDate, h.id);
+    const ok = isDone(h, val);
+    const skipped = isSkipped(selectedDate, h.id);
+    const streak = getHabitStreak(h);
+    const pos1 = allPosMap.get(h.id) || 1;
+    const card = document.createElement("div");
+    card.className = `h-card ${ok ? "done" : ""} ${skipped ? "skipped" : ""}`;
+    card.dataset.id = String(h.id);
+
+    const left = document.createElement("div");
+    left.className = "h-left";
+
+    const handle = document.createElement("span");
+    handle.className = "drag-handle daily-handle";
+    handle.textContent = "☰";
+    handle.title = L("Drag to reorder", "끌어서 순서 변경");
+    handle.onpointerdown = (ev) => {
+      ev.preventDefault();
+      handle.setPointerCapture(ev.pointerId);
+      card.classList.add("dragging");
+      let overCard = null;
+      const onMove = (me) => {
+        const cards = [...container.querySelectorAll(".h-card")];
+        let found = null;
+        for (const c of cards) {
+          if (c === card) continue;
+          const r = c.getBoundingClientRect();
+          if (me.clientY >= r.top && me.clientY <= r.bottom && me.clientX >= r.left && me.clientX <= r.right) {
+            found = c;
+            break;
+          }
+        }
+        if (overCard && overCard !== found) overCard.classList.remove("drag-over");
+        overCard = found;
+        if (overCard) overCard.classList.add("drag-over");
+      };
+      const onUp = () => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        card.classList.remove("dragging");
+        if (overCard) {
+          overCard.classList.remove("drag-over");
+          const targetId = Number(overCard.dataset.id);
+          const toPos = allPosMap.get(targetId);
+          if (toPos) moveHabitTo(h.id, toPos);
+        }
+      };
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    };
+
+    const numDiv = document.createElement("div");
+    numDiv.className = "h-num";
+    numDiv.textContent = String(pos1).padStart(2, "0");
+
+    const info = document.createElement("div");
+    info.className = "h-info";
+    const streakBadge = streak >= 2 ? `<span class="streak-tag">🔥 ${streak}${LANG === "ko" ? "일" : "d"}</span>` : "";
+    const badgesHtml = streakBadge
+      ? `<div class="h-badges">${streakBadge}</div>`
+      : "";
+    if (window._editingHabitId === h.id) {
+      info.innerHTML = `${badgesHtml}`;
+      const editRow = document.createElement("div");
+      editRow.className = "h-name-edit-row";
+      const nameInp = document.createElement("input");
+      nameInp.type = "text";
+      nameInp.className = "h-name-inp";
+      nameInp.value = h.name;
+      const commitHabitName = () => {
+        const next = nameInp.value.trim();
+        if (next) localStorage.setItem(`name:${h.id}`, next);
+        window._editingHabitId = null;
+        renderAll();
+      };
+      nameInp.onkeydown = (ev) => {
+        if (ev.key === "Enter") commitHabitName();
+        else if (ev.key === "Escape") {
+          window._editingHabitId = null;
+          renderDaily();
+        }
+      };
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "h-name-save";
+      saveBtn.textContent = L("Save", "저장");
+      saveBtn.onclick = commitHabitName;
+      const cancelBtn = document.createElement("button");
+      cancelBtn.type = "button";
+      cancelBtn.className = "h-name-cancel";
+      cancelBtn.textContent = L("Cancel", "취소");
+      cancelBtn.onclick = () => {
+        window._editingHabitId = null;
+        renderDaily();
+      };
+      editRow.appendChild(nameInp);
+      editRow.appendChild(saveBtn);
+      editRow.appendChild(cancelBtn);
+      info.appendChild(editRow);
+      setTimeout(() => { nameInp.focus(); nameInp.setSelectionRange(nameInp.value.length, nameInp.value.length); }, 0);
+    } else {
+      info.innerHTML = `
+        ${badgesHtml}
+        <div class="h-name-wrap">
+          <div class="h-name ${h.prio === "high" ? "prio-high" : ""}" data-edit-habit="${h.id}" title="${L("Tap to edit name", "눌러서 이름 수정")}">${h.name}</div>
+          <button type="button" class="h-edit-btn" data-edit-habit="${h.id}" title="${L("Edit name", "이름 수정")}">✎</button>
+        </div>`;
+      info.querySelectorAll("[data-edit-habit]").forEach(el => {
+        el.onclick = (ev) => {
+          ev.stopPropagation();
+          window._editingHabitId = h.id;
+          renderDaily();
+        };
+      });
+    }
+
+    left.appendChild(handle);
+    left.appendChild(numDiv);
+    left.appendChild(info);
+    card.appendChild(left);
+
+    const actions = document.createElement("div");
+    actions.className = "card-actions";
+
+    if (!ok) {
+      const skipBtn = document.createElement("button");
+      skipBtn.type = "button";
+      skipBtn.className = `skip-btn ${skipped ? "active" : ""}`;
+      skipBtn.textContent = skipped ? L("Resume", "복귀") : L("Rest", "쉼");
+      skipBtn.title = skipped ? L("Undo rest day", "오늘 쉬기 해제") : L("Take today off (excluded from progress)", "오늘은 패스(달성률 제외)");
+      skipBtn.onclick = () => {
+        const wasSkipped = isSkipped(selectedDate, h.id);
+        toggleSkip(selectedDate, h.id);
+        if (!wasSkipped && !localStorage.getItem("shield:" + weekStart)) {
+          localStorage.setItem("shield:" + weekStart, `${selectedDate}:${h.id}`);
+          showToast(L("🛡️ Weekly shield activated! Your streak is protected!", "🛡️ 주간 방패 발동! 연속 기록을 지켜냈어요!"));
+        }
+        renderAll();
+      };
+      actions.appendChild(skipBtn);
+    }
+
+    if (skipped) {
+      card.appendChild(actions);
+      container.appendChild(card);
+      return;
+    }
+
+    if (h.type === "yn") {
+      const btn = document.createElement("button");
+      btn.className = `stamp-btn ${ok ? "checked" : ""}${ok && lastStampedId === h.id ? " just-stamped" : ""}`;
+      btn.textContent = ok ? L("Done", "완료") : L("Check", "체크");
+      btn.onclick = (ev) => {
+        const nextOk = !ok;
+        setVal(selectedDate, h.id, nextOk ? "1" : null);
+        if (nextOk) celebrateCheck(h.id, ev);
+        else lastStampedId = null;
+        renderAll();
+      };
+      actions.appendChild(btn);
+      card.appendChild(actions);
+    } else {
+      const box = document.createElement("div");
+      box.className = "count-box";
+      const numVal = Number(val || 0);
+      const goalMet = h.target ? numVal >= h.target : numVal > 0;
+      if (h.target) {
+        const pBtn = document.createElement("button");
+        pBtn.className = `c-btn preset${goalMet ? " goal-met" : ""}`;
+        pBtn.textContent = `${h.target}`;
+        pBtn.title = L("Fill in target count", "목표 횟수 바로 입력");
+        pBtn.onclick = (ev) => {
+          const clearing = Number(val) === h.target;
+          setVal(selectedDate, h.id, clearing ? null : h.target);
+          if (!clearing && !ok) celebrateCheck(h.id, ev);
+          renderAll();
+        };
+        box.appendChild(pBtn);
+      }
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.min = "0";
+      inp.className = "c-input";
+      inp.placeholder = "0";
+      inp.value = val || "";
+      inp.onchange = (ev) => {
+        const n = Math.max(0, parseInt(inp.value || "0", 10));
+        setVal(selectedDate, h.id, n > 0 ? n : null);
+        if (n > 0 && !ok) celebrateCheck(h.id, ev);
+        renderAll();
+      };
+      const plus = document.createElement("button");
+      plus.className = "c-btn";
+      plus.textContent = `+${h.step}`;
+      plus.onclick = (ev) => {
+        const next = (parseInt(val || "0", 10) || 0) + h.step;
+        setVal(selectedDate, h.id, next);
+        if (!ok) celebrateCheck(h.id, ev);
+        renderAll();
+      };
+      box.appendChild(inp);
+      box.appendChild(plus);
+      actions.appendChild(box);
+      card.appendChild(actions);
+    }
+    container.appendChild(card);
+  });
+}
+
+function renderMatrix() {
+  const habits = getAllHabits();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(selectedDate, i - 6));
+  const tbl = document.getElementById("matrixTable");
+  let html = `<thead><tr><th class="name-col">${L("Habit", "습관리스트")}</th>`;
+  for (const d of days) {
+    const cls = d === TODAY ? ' class="today-col"' : "";
+    html += `<th${cls}>${Number(d.split("-")[2])}${LANG === "ko" ? "일" : ""}<br><span style="font-weight:400;opacity:.7">${getDow(d)}</span></th>`;
+  }
+  html += `</tr></thead><tbody>`;
+  for (const h of habits) {
+    html += `<tr><td class="name-col ${h.prio === "high" ? "prio-high" : ""}">${h.name}</td>`;
+    for (const d of days) {
+      const v = getVal(d, h.id);
+      const ok = isDone(h, v);
+      const sk = isSkipped(d, h.id);
+      const disp = sk ? L("Rest", "쉼") : (h.type === "yn" ? (ok ? "Y" : "·") : (v || "·"));
+      const tdCls = d === TODAY ? ' class="today-col"' : "";
+      html += `<td${tdCls}><span class="cell-btn ${ok ? "ok" : ""}">${disp}</span></td>`;
+    }
+    html += `</tr>`;
+  }
+  html += `</tbody>`;
+  tbl.innerHTML = html;
+  renderWeeklyReportCard(habits, days);
+}
+
+function renderWeeklyReportCard(habits, days) {
+  const box = document.getElementById("weeklyReportCard");
+  if (!box) return;
+  let act = 0, dn = 0, bestDay = "-", bestDayPct = -1;
+  const habitHits = new Map();
+  for (const d of days) {
+    let dAct = 0, dDn = 0;
+    for (const h of habits) {
+      if (isSkipped(d, h.id)) continue;
+      dAct++; act++;
+      if (isDone(h, getVal(d, h.id))) {
+        dDn++; dn++;
+        habitHits.set(h.name, (habitHits.get(h.name) || 0) + 1);
+      }
+    }
+    const p = dAct ? Math.round((dDn / dAct) * 100) : 0;
+    if (dDn > 0 && p > bestDayPct) { bestDayPct = p; bestDay = fmtBestDay(d); }
+  }
+  const pct = act ? Math.round((dn / act) * 100) : 0;
+  const grade = pct >= 85 ? "S" : pct >= 65 ? "A" : pct >= 40 ? "B" : "C";
+  let topHabit = L("None yet", "아직 없음");
+  let topCnt = 0;
+  habitHits.forEach((cnt, name) => { if (cnt > topCnt) { topCnt = cnt; topHabit = `${name} (${cnt}${LANG === "ko" ? "일" : "d"})`; } });
+  const rangeTxt = `${days[0].slice(5).replace("-","/")} ~ ${days[6].slice(5).replace("-","/")}`;
+  box.innerHTML = `
+    <div class="rsc-head">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="rsc-grade grade-${grade}">${grade}</div>
+        <div>
+          <div style="font-size:15px;font-weight:800;">${L("🃏 Weekly routine report", "🃏 최근 7일 루틴 성적표")}</div>
+          <div style="font-size:12px;color:var(--ink-muted);">${L(`${rangeTxt} · 7-day rate ${pct}%`, `${rangeTxt} · 7일 달성률 ${pct}%`)}</div>
+        </div>
+      </div>
+      <button type="button" class="guide-jump" id="toggleWeeklyTextBtn" style="margin:0;padding:6px 11px;font-size:12.5px;">${L("📝 View as text", "📝 텍스트 보기")}</button>
+    </div>
+    <div class="rsc-stats">
+      <div class="rsc-stat"><b>${dn}${LANG === "ko" ? "회" : ""}</b><span>${L("Total done", "총 완료")}</span></div>
+      <div class="rsc-stat"><b>${bestDay}</b><span>${L("Best day", "최고의 날")}</span></div>
+      <div class="rsc-stat"><b style="font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${topHabit}</b><span>${L("Top habit", "베스트 습관")}</span></div>
+    </div>
+    <div id="weeklyTextBox" class="hidden" style="margin-top:8px;padding:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:12.5px;line-height:1.5;white-space:pre-line;user-select:text;-webkit-user-select:text;">[${L("Jaksim365 weekly report", "작심365 주간 성적표")} (${rangeTxt})]
+${L("Grade", "등급")}: ${grade} (${pct}%)
+${L("Total done", "총 완료")}: ${dn}${LANG === "ko" ? "회" : ""} | ${L("Best day", "최고의 날")}: ${bestDay}
+${L("Top habit", "베스트 습관")}: ${topHabit}</div>`;
+  const tBtn = document.getElementById("toggleWeeklyTextBtn");
+  const tBox = document.getElementById("weeklyTextBox");
+  if (tBtn && tBox) {
+    tBtn.onclick = () => {
+      const hidden = tBox.classList.toggle("hidden");
+      tBtn.textContent = hidden ? L("📝 View as text", "📝 텍스트 보기") : L("Collapse", "접기");
+    };
+  }
+}
+
+function renderStats() {
+  const habits = getAllHabits();
+  let todayDone = 0, totalChecks = 0, totalCountSum = 0;
+  for (const h of habits) {
+    if (isDone(h, getVal(selectedDate, h.id))) todayDone++;
+  }
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("h:")) {
+      const v = localStorage.getItem(k);
+      if (v) {
+        totalChecks++;
+        const id = Number(k.split(":")[2]);
+        const h = habits.find(x => x.id === id);
+        if (h && h.type === "count") totalCountSum += Number(v) || 0;
+      }
+    }
+  }
+  let streak = 0;
+  let cur = TODAY;
+  while (habits.some(h => isDone(h, getVal(cur, h.id)))) {
+    streak++;
+    cur = addDays(cur, -1);
+    if (streak > 365) break;
+  }
+  const hmGrid = document.getElementById("heatmapGrid");
+  hmGrid.innerHTML = "";
+  for (let i = 29; i >= 0; i--) {
+    const ds = addDays(TODAY, -i);
+    let act = 0, dn = 0;
+    for (const h of habits) {
+      if (isSkipped(ds, h.id)) continue;
+      act++;
+      if (isDone(h, getVal(ds, h.id))) dn++;
+    }
+    const p = act ? Math.round((dn / act) * 100) : 0;
+    const lv = p === 0 ? "" : p < 20 ? "lv1" : p < 60 ? "lv2" : p < 100 ? "lv3" : "lv4";
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = `hm-cell ${lv}`;
+    cell.title = `${ds}: ${dn}/${act} (${p}%)`;
+    cell.textContent = String(Number(ds.split("-")[2]));
+    cell.onclick = () => {
+      selectedDate = ds;
+      sessionStorage.setItem("selDate", ds);
+      currentMode = "daily";
+      sessionStorage.setItem("mode", "daily");
+      document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x.dataset.mode === "daily"));
+      renderAll();
+    };
+    hmGrid.appendChild(cell);
+  }
+
+  const topList = document.getElementById("topHabitsList");
+  const habitCounts = habits.map(h => {
+    let cnt = 0;
+    for (let i = 0; i < 30; i++) {
+      if (isDone(h, getVal(addDays(TODAY, -i), h.id))) cnt++;
+    }
+    return { h, cnt };
+  }).filter(x => x.cnt > 0).sort((a, b) => b.cnt - a.cnt).slice(0, 5);
+  topList.innerHTML = habitCounts.length
+    ? `<div style="font-size:12px;font-weight:700;color:var(--ink-muted);margin-top:4px;">${L("🏆 Top habits in the last 30 days", "🏆 최근 30일 잘 지킨 습관 TOP")}</div>` +
+      habitCounts.map((x, idx) => `<div class="hm-top-row"><span>${idx + 1}. ${x.h.name}</span><span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--body);">${x.cnt}${LANG === "ko" ? "일" : "d"}</span></div>`).join("")
+    : "";
+
+  renderGarden(totalChecks);
+  renderBadges(habits, totalChecks, streak);
+
+  const calcRangeRate = (startOffset, endOffset) => {
+    let act = 0, dn = 0;
+    for (let i = startOffset; i <= endOffset; i++) {
+      const ds = addDays(TODAY, -i);
+      for (const h of habits) {
+        if (isSkipped(ds, h.id)) continue;
+        act++;
+        if (isDone(h, getVal(ds, h.id))) dn++;
+      }
+    }
+    return act ? Math.round((dn / act) * 100) : 0;
+  };
+  const thisWeekPct = calcRangeRate(0, 6);
+  const lastWeekPct = calcRangeRate(7, 13);
+  const diffPct = thisWeekPct - lastWeekPct;
+  const diffStr = diffPct > 0 ? `▲ +${diffPct}%` : diffPct < 0 ? `▼ ${diffPct}%` : L("Same as last week", "지난주와 동일");
+  const monthPrefix = TODAY.slice(0, 7);
+  const dayOfMonth = Number(TODAY.slice(8, 10));
+  const monthPct = calcRangeRate(0, dayOfMonth - 1);
+  const dowStats = { 0:[0,0], 1:[0,0], 2:[0,0], 3:[0,0], 4:[0,0], 5:[0,0], 6:[0,0] };
+  for (let i = 0; i < 30; i++) {
+    const ds = addDays(TODAY, -i);
+    const dw = new Date(ds + "T00:00:00").getDay();
+    for (const h of habits) {
+      if (isSkipped(ds, h.id)) continue;
+      dowStats[dw][1]++;
+      if (isDone(h, getVal(ds, h.id))) dowStats[dw][0]++;
+    }
+  }
+  const DOW_NAMES = LANG === "ko" ? ["일","월","화","수","목","금","토"] : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  let bestDow = L("None", "없음"), bestDowPct = 0;
+  Object.entries(dowStats).forEach(([k, [dn, act]]) => {
+    const p = act ? Math.round((dn / act) * 100) : 0;
+    if (p > bestDowPct) {
+      bestDowPct = p;
+      bestDow = LANG === "ko" ? `${DOW_NAMES[k]}요일 (${p}%)` : `${DOW_NAMES[k]} (${p}%)`;
+    }
+  });
+  document.getElementById("reportGrid").innerHTML = `
+    <div class="report-card">
+      <div class="report-label">${L("This week (last 7 days)", "이번 주 (최근 7일)")}</div>
+      <div class="report-val">${thisWeekPct}%</div>
+      <div class="report-bar-bg"><div class="report-bar-fg" style="width:${thisWeekPct}%"></div></div>
+      <div class="report-label" style="margin-top:5px;">${L(`vs. last week ${diffStr}`, `지난주 대비 ${diffStr}`)}</div>
+    </div>
+    <div class="report-card">
+      <div class="report-label">${L("Last week (7–13 days ago)", "지난주 (7~13일 전)")}</div>
+      <div class="report-val">${lastWeekPct}%</div>
+      <div class="report-bar-bg"><div class="report-bar-fg" style="width:${lastWeekPct}%;opacity:0.55"></div></div>
+      <div class="report-label" style="margin-top:5px;">${L(`${monthName(TODAY)} average ${monthPct}%`, `${Number(monthPrefix.split("-")[1])}월 평균 ${monthPct}%`)}</div>
+    </div>
+    <div class="report-card" style="grid-column:span 2;">
+      <div class="report-label">${L("Best day of the week in the last 30 days", "최근 30일 가장 잘 지킨 요일")}</div>
+      <div class="report-val" style="font-size:17px;">🏅 ${bestDow}</div>
+    </div>
+  `;
+
+  const mList = document.getElementById("manageList");
+  mList.innerHTML = "";
+  const hint = document.createElement("div");
+  hint.style.cssText = "font-size:12px;color:var(--ink-muted);margin-bottom:4px;";
+  hint.textContent = L("💡 Drag the ☰ handle to move a habit, or change the number in front of it to jump to that position.", "💡 ☰ 손잡이를 끌어서 옮기거나, 앞의 순번 숫자를 바꾸면 바로 그 자리로 이동해요.");
+  mList.appendChild(hint);
+
+  habits.forEach((h, idx) => {
+    const row = document.createElement("div");
+    row.className = "manage-row";
+    row.dataset.id = String(h.id);
+    const titleDiv = document.createElement("div");
+    titleDiv.style.cssText = "display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 170px;";
+
+    const handle = document.createElement("span");
+    handle.className = "drag-handle";
+    handle.textContent = "☰";
+    handle.title = L("Drag to reorder", "끌어서 순서 변경");
+    handle.onpointerdown = (ev) => {
+      ev.preventDefault();
+      handle.setPointerCapture(ev.pointerId);
+      row.classList.add("dragging");
+      let overRow = null;
+      const onMove = (me) => {
+        const rows = [...mList.querySelectorAll(".manage-row")];
+        let found = null;
+        for (const r of rows) {
+          if (r === row) continue;
+          const rect = r.getBoundingClientRect();
+          if (me.clientY >= rect.top && me.clientY <= rect.bottom) {
+            found = r;
+            break;
+          }
+        }
+        if (overRow && overRow !== found) overRow.classList.remove("drag-over");
+        overRow = found;
+        if (overRow) overRow.classList.add("drag-over");
+      };
+      const onUp = () => {
+        handle.removeEventListener("pointermove", onMove);
+        handle.removeEventListener("pointerup", onUp);
+        handle.removeEventListener("pointercancel", onUp);
+        row.classList.remove("dragging");
+        if (overRow) {
+          overRow.classList.remove("drag-over");
+          const rows = [...mList.querySelectorAll(".manage-row")];
+          const toIdx = rows.indexOf(overRow);
+          if (toIdx >= 0) moveHabitTo(h.id, toIdx + 1);
+        }
+      };
+      handle.addEventListener("pointermove", onMove);
+      handle.addEventListener("pointerup", onUp);
+      handle.addEventListener("pointercancel", onUp);
+    };
+
+    const ordInp = document.createElement("input");
+    ordInp.type = "number";
+    ordInp.min = "1";
+    ordInp.max = String(habits.length);
+    ordInp.value = String(idx + 1);
+    ordInp.className = "order-inp";
+    ordInp.title = L("Enter position", "원하는 순번 입력");
+    ordInp.onchange = () => {
+      const n = parseInt(ordInp.value || "0", 10);
+      if (n >= 1) moveHabitTo(h.id, n);
+      else ordInp.value = String(idx + 1);
+    };
+
+    const nameInp = document.createElement("input");
+    nameInp.type = "text";
+    nameInp.value = h.name;
+    nameInp.className = h.prio === "high" ? "prio-high" : "";
+    nameInp.style.cssText = "min-width:0;flex:1;height:30px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--ink);font-size:13px;font-weight:600;padding:0 6px;";
+    nameInp.onfocus = () => { nameInp.style.borderColor = "var(--line)"; nameInp.style.background = "var(--surface)"; };
+    nameInp.onblur = () => { nameInp.style.borderColor = "transparent"; nameInp.style.background = "transparent"; };
+    nameInp.onchange = () => {
+      const v = nameInp.value.trim();
+      if (v) localStorage.setItem(`name:${h.id}`, v);
+      else nameInp.value = h.name;
+      renderAll();
+    };
+    titleDiv.appendChild(handle);
+    titleDiv.appendChild(ordInp);
+    titleDiv.appendChild(nameInp);
+    row.appendChild(titleDiv);
+    const btns = document.createElement("div");
+    btns.style.cssText = "display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap;";
+    if (pendingDeleteId !== h.id) {
+      const prioSel = document.createElement("select");
+      prioSel.style.cssText = "height:30px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11px;padding:0 4px;";
+      prioSel.innerHTML = `<option value="mid">${L("Normal", "일반")}</option><option value="high">${L("Important", "중요")}</option>`;
+      prioSel.value = h.prio;
+      prioSel.onchange = () => {
+        localStorage.setItem(`prio:${h.id}`, prioSel.value);
+        renderAll();
+      };
+      btns.appendChild(prioSel);
+
+      const typeSel = document.createElement("select");
+      typeSel.style.cssText = "height:30px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11px;padding:0 4px;";
+      typeSel.innerHTML = `<option value="yn">${L("Check", "체크형")}</option><option value="count">${L("Count", "횟수형")}</option>`;
+      typeSel.value = h.type;
+      typeSel.onchange = () => {
+        localStorage.setItem(`type:${h.id}`, typeSel.value);
+        renderAll();
+      };
+      btns.appendChild(typeSel);
+    }
+    if (h.type === "count" && pendingDeleteId !== h.id) {
+      const tInp = document.createElement("input");
+      tInp.type = "number";
+      tInp.min = "1";
+      tInp.className = "c-input";
+      tInp.style.cssText = "width:58px;height:30px;font-size:12px;";
+      tInp.placeholder = L("Goal", "목표");
+      tInp.title = L("Edit target count", "목표 횟수 수정");
+      tInp.value = h.target || "";
+      tInp.onchange = () => {
+        const n = parseInt(tInp.value || "0", 10);
+        if (n > 0) {
+          localStorage.setItem(`target:${h.id}`, String(n));
+          localStorage.setItem(`step:${h.id}`, String(defaultStepForTarget(n)));
+        } else {
+          localStorage.removeItem(`target:${h.id}`);
+          localStorage.removeItem(`step:${h.id}`);
+        }
+        renderAll();
+      };
+      btns.appendChild(tInp);
+
+      const sWrap = document.createElement("span");
+      sWrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--ink-muted);";
+      sWrap.textContent = "+";
+      const sInp = document.createElement("input");
+      sInp.type = "number";
+      sInp.min = "1";
+      sInp.className = "c-input";
+      sInp.style.cssText = "width:50px;height:30px;font-size:12px;";
+      sInp.placeholder = String(defaultStepForTarget(h.target));
+      sInp.title = L("Increment (auto-adjusted with target, editable)", "추가 단위 (목표 변경 시 자동 조정, 직접 수정 가능)");
+      sInp.value = h.step || defaultStepForTarget(h.target);
+      sInp.onchange = () => {
+        const n = parseInt(sInp.value || "0", 10);
+        if (n > 0) localStorage.setItem(`step:${h.id}`, String(n));
+        else localStorage.removeItem(`step:${h.id}`);
+        renderAll();
+      };
+      sWrap.appendChild(sInp);
+      btns.appendChild(sWrap);
+    }
+    if (pendingDeleteId === h.id) {
+      const okBtn = document.createElement("button");
+      okBtn.className = "c-btn";
+      okBtn.style.cssText = "background:#c93b2b;color:#fff;border-color:#c93b2b;";
+      okBtn.textContent = L("Confirm", "확인");
+      okBtn.onclick = () => deleteHabit(h.id);
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "c-btn";
+      cancelBtn.textContent = L("Cancel", "취소");
+      cancelBtn.onclick = () => { pendingDeleteId = null; renderStats(); };
+      btns.appendChild(okBtn);
+      btns.appendChild(cancelBtn);
+    } else {
+      const delBtn = document.createElement("button");
+      delBtn.className = "c-btn";
+      delBtn.textContent = L("Delete", "삭제");
+      delBtn.onclick = () => { pendingDeleteId = h.id; renderStats(); };
+      btns.appendChild(delBtn);
+    }
+    row.appendChild(btns);
+    mList.appendChild(row);
+  });
+}
+
+function renderGarden(totalChecks) {
+  const box = document.getElementById("gardenBox");
+  if (!box) return;
+  const stages = [
+    { min: 0, max: 14, name: L("Stage 1 · Sleeping seed", "1단계 · 잠든 씨앗"), next: 15, svg: `<svg viewBox="0 0 64 64" width="54" height="54"><path d="M18 44h28l-4 14H22z" fill="#D96B27"/><rect x="15" y="40" width="34" height="5" rx="2" fill="#B45309"/><ellipse cx="32" cy="34" rx="6" ry="8" fill="#854D0E"/></svg>` },
+    { min: 15, max: 49, name: L("Stage 2 · Fresh sprout", "2단계 · 파릇한 새싹"), next: 50, svg: `<svg viewBox="0 0 64 64" width="54" height="54"><path d="M18 44h28l-4 14H22z" fill="#D96B27"/><rect x="15" y="40" width="34" height="5" rx="2" fill="#B45309"/><path d="M32 40V26" stroke="#16A34A" stroke-width="3" stroke-linecap="round"/><path d="M32 30c-8-6-12-2-10 3 2 4 8 3 10-3z" fill="#4ADE80"/><path d="M32 28c8-6 12-2 10 3-2 4-8 3-10-3z" fill="#22C55E"/></svg>` },
+    { min: 50, max: 119, name: L("Stage 3 · Sturdy stem", "3단계 · 튼튼한 줄기"), next: 120, svg: `<svg viewBox="0 0 64 64" width="54" height="54"><path d="M18 44h28l-4 14H22z" fill="#D96B27"/><rect x="15" y="40" width="34" height="5" rx="2" fill="#B45309"/><path d="M32 40V18" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="23" cy="30" rx="7" ry="4" transform="rotate(-25 23 30)" fill="#4ADE80"/><ellipse cx="41" cy="26" rx="7" ry="4" transform="rotate(25 41 26)" fill="#22C55E"/><circle cx="32" cy="15" r="5" fill="#FDE047"/></svg>` },
+    { min: 120, max: 249, name: L("Stage 4 · Full bloom", "4단계 · 활짝 핀 꽃"), next: 250, svg: `<svg viewBox="0 0 64 64" width="54" height="54"><path d="M18 44h28l-4 14H22z" fill="#D96B27"/><rect x="15" y="40" width="34" height="5" rx="2" fill="#B45309"/><path d="M32 40V20" stroke="#15803D" stroke-width="3.5"/><ellipse cx="23" cy="32" rx="7" ry="4" transform="rotate(-20 23 32)" fill="#22C55E"/><ellipse cx="41" cy="32" rx="7" ry="4" transform="rotate(20 41 32)" fill="#22C55E"/><circle cx="32" cy="12" r="5" fill="#F43F5E"/><circle cx="25" cy="17" r="5" fill="#FB7185"/><circle cx="39" cy="17" r="5" fill="#FB7185"/><circle cx="32" cy="17" r="4" fill="#FACC15"/></svg>` },
+    { min: 250, max: 999999, name: L("Stage 5 · Fruitful tree", "5단계 · 풍성한 열매나무"), next: null, svg: `<svg viewBox="0 0 64 64" width="54" height="54"><path d="M18 44h28l-4 14H22z" fill="#D96B27"/><rect x="15" y="40" width="34" height="5" rx="2" fill="#B45309"/><path d="M32 40V24" stroke="#78350F" stroke-width="4.5"/><circle cx="32" cy="18" r="13" fill="#16A34A"/><circle cx="24" cy="21" r="8" fill="#22C55E"/><circle cx="40" cy="21" r="8" fill="#22C55E"/><circle cx="27" cy="16" r="2.8" fill="#EF4444"/><circle cx="37" cy="18" r="2.8" fill="#F59E0B"/><circle cx="32" cy="11" r="2.8" fill="#EF4444"/></svg>` }
+  ];
+  const cur = stages.find(s => totalChecks >= s.min && totalChecks <= s.max) || stages[0];
+  const pct = cur.next ? Math.min(100, Math.round(((totalChecks - cur.min) / (cur.next - cur.min)) * 100)) : 100;
+  const remain = cur.next
+    ? L(`${cur.next - totalChecks} more checks to the next stage`, `다음 단계까지 ${cur.next - totalChecks}회 체크`)
+    : L("Top stage reached! Keep growing.", "최고 단계 달성! 계속 가꿔 보세요");
+  box.innerHTML = `
+    <div class="garden-wrap">
+      <div class="garden-svg">${cur.svg}</div>
+      <div class="garden-info">
+        <div class="garden-stage">${cur.name}</div>
+        <div class="garden-desc">${L(`Total done ${totalChecks} · ${remain}`, `누적 완료 ${totalChecks}회 · ${remain}`)}</div>
+        <div class="report-bar-bg"><div class="report-bar-fg" style="width:${pct}%"></div></div>
+      </div>
+    </div>`;
+}
+
+function renderBadges(habits, totalChecks, streak) {
+  const grid = document.getElementById("badgeGrid");
+  if (!grid) return;
+  let activeDays = 0;
+  let allClearDays = 0;
+  for (let i = 0; i < 60; i++) {
+    const ds = addDays(TODAY, -i);
+    let act = 0, dn = 0;
+    for (const h of habits) {
+      if (isSkipped(ds, h.id)) continue;
+      act++;
+      if (isDone(h, getVal(ds, h.id))) dn++;
+    }
+    if (dn > 0) activeDays++;
+    if (act > 0 && dn === act) allClearDays++;
+  }
+  const hasShield = Object.keys(localStorage).some(k => k.startsWith("shield:"));
+  const items = [
+    { ico: "🌱", name: L("First Step", "첫 발자국"), cond: L("First habit check", "첫 습관 체크"), ok: totalChecks >= 1 },
+    { ico: "🥉", name: L("3-Day Streak", "작심 3일 돌파"), cond: L("3 days in a row", "3일 연속 기록"), ok: streak >= 3 || activeDays >= 3 },
+    { ico: "🥈", name: L("Full Week", "일주일 완주"), cond: L("7 days in a row", "7일 연속 기록"), ok: streak >= 7 || activeDays >= 7 },
+    { ico: "🥇", name: L("Month Miracle", "한 달의 기적"), cond: L("Active for 30+ days", "30일 이상 활동"), ok: activeDays >= 30 },
+    { ico: "💯", name: L("All-Clear Pro", "올클리어 달인"), cond: L("100% on a day", "하루 100% 달성"), ok: allClearDays >= 1 },
+    { ico: "🔥", name: L("Century Club", "백전백승"), cond: L("100 completions in total", "누적 100회 완료"), ok: totalChecks >= 100 },
+    { ico: "🛡️", name: L("Crisis Escape", "위기 탈출"), cond: L("Used the weekly shield", "주간 방패 사용"), ok: hasShield },
+    { ico: "👑", name: L("Jaksim 365 Master", "작심 365 마스터"), cond: L("365 completions in total", "누적 365회 완료"), ok: totalChecks >= 365 }
+  ];
+  grid.innerHTML = items.map(b => `
+    <div class="badge-item ${b.ok ? "unlocked" : "locked"}">
+      <div class="badge-ico">${b.ico}</div>
+      <div class="badge-name">${b.name}</div>
+      <div class="badge-cond">${b.ok ? L("Unlocked!", "획득 완료!") : b.cond}</div>
+    </div>`).join("");
+}
+
+function renderAll() {
+  renderHeader();
+  document.getElementById("todoSection").classList.toggle("hidden", currentMode !== "daily");
+  document.getElementById("dailyView").classList.toggle("hidden", currentMode !== "daily");
+  document.getElementById("memoSection").classList.toggle("hidden", currentMode !== "daily");
+  document.getElementById("filterPills").classList.toggle("hidden", currentMode !== "daily");
+  document.getElementById("matrixView").classList.toggle("hidden", currentMode !== "matrix");
+  document.getElementById("statsView").classList.toggle("hidden", currentMode !== "stats");
+  document.getElementById("guideView").classList.toggle("hidden", currentMode !== "guide");
+  if (currentMode !== "guide") {
+    const ga = document.getElementById("guideAudio");
+    if (ga && !ga.paused) ga.pause();
+  }
+  if (currentMode === "daily") {
+    renderTodos();
+    renderDaily();
+    renderMemo();
+  } else if (currentMode === "matrix") renderMatrix();
+  else if (currentMode === "stats") renderStats();
+}
+
+document.querySelectorAll(".guide-jump[data-jump]").forEach(btn => {
+  btn.onclick = () => {
+    const targetMode = btn.dataset.jump;
+    const tab = document.querySelector(`.mode-tab[data-mode="${targetMode}"]`);
+    if (tab) tab.click();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+});
+
+(function initGuidePlayer() {
+  const audio = document.getElementById("guideAudio");
+  const img = document.getElementById("guideSlideImg");
+  const playBtn = document.getElementById("guidePlayBtn");
+  const prevBtn = document.getElementById("guidePrevBtn");
+  const nextBtn = document.getElementById("guideNextBtn");
+  const seek = document.getElementById("guideSeek");
+  const timeLbl = document.getElementById("guideTimeLbl");
+  if (!audio || !img) return;
+  const starts = [0.0, 16.81, 34.92, 59.76, 80.42, 105.68];
+  const total = 126.72;
+  let curSlide = 0;
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }
+  function syncSlide(t) {
+    let idx = 0;
+    for (let i = 0; i < starts.length; i++) {
+      if (t >= starts[i] - 0.15) idx = i;
+    }
+    if (idx !== curSlide) {
+      curSlide = idx;
+      img.src = `guide_${idx}.png`;
+    }
+    seek.value = t;
+    timeLbl.textContent = `${fmt(t)} / ${fmt(audio.duration || total)}`;
+  }
+
+  playBtn.onclick = () => {
+    if (audio.paused) audio.play();
+    else audio.pause();
+  };
+  audio.onplay = () => { playBtn.textContent = L("⏸ Pause", "⏸ 일시정지"); };
+  audio.onpause = () => { playBtn.textContent = L("▶ Play", "▶ 재생"); };
+  audio.onended = () => { playBtn.textContent = L("▶ Watch again", "▶ 다시 보기"); };
+  audio.ontimeupdate = () => syncSlide(audio.currentTime);
+  seek.oninput = () => {
+    const t = parseFloat(seek.value) || 0;
+    audio.currentTime = t;
+    syncSlide(t);
+  };
+  prevBtn.onclick = () => {
+    const target = Math.max(0, curSlide - 1);
+    audio.currentTime = starts[target];
+    syncSlide(starts[target]);
+  };
+  nextBtn.onclick = () => {
+    const target = Math.min(starts.length - 1, curSlide + 1);
+    audio.currentTime = starts[target];
+    syncSlide(starts[target]);
+  };
+  window.resetGuidePlayLabel = () => {
+    playBtn.textContent = audio.paused ? L("▶ Play", "▶ 재생") : L("⏸ Pause", "⏸ 일시정지");
+  };
+})();
+
+document.getElementById("goTodayBtn").onclick = () => {
+  selectedDate = TODAY;
+  weekStart = addDays(TODAY, -3);
+  sessionStorage.setItem("selDate", selectedDate);
+  sessionStorage.setItem("weekStart", weekStart);
+  renderAll();
+};
+document.getElementById("todoToggle").onclick = () => {
+  todoCollapsed = !todoCollapsed;
+  sessionStorage.setItem("todoCollapsed", todoCollapsed ? "1" : "0");
+  renderTodos();
+};
+function addTodoFromInput() {
+  const inp = document.getElementById("todoInput");
+  const text = inp.value.trim();
+  if (!text) return;
+  const id = String(Date.now()) + "_" + Math.random().toString(36).slice(2, 6);
+  saveTodo({ id, text, done: false, date: selectedDate, prio: false });
+  inp.value = "";
+  renderTodos();
+}
+document.getElementById("addTodoBtn").onclick = addTodoFromInput;
+document.getElementById("todoInput").onkeydown = (e) => {
+  if (e.key === "Enter") addTodoFromInput();
+};
+document.getElementById("dailyMemo").oninput = () => {
+  const v = document.getElementById("dailyMemo").value;
+  if (v.trim()) localStorage.setItem(`memo:${selectedDate}`, v);
+  else localStorage.removeItem(`memo:${selectedDate}`);
+  document.getElementById("memoSaved").textContent = v.trim() ? L("Saved", "저장됨") : "";
+};
+
+document.getElementById("prevWeek").onclick = () => {
+  weekStart = addDays(weekStart, -7);
+  sessionStorage.setItem("weekStart", weekStart);
+  renderAll();
+};
+document.getElementById("nextWeek").onclick = () => {
+  weekStart = addDays(weekStart, 7);
+  sessionStorage.setItem("weekStart", weekStart);
+  renderAll();
+};
+document.querySelectorAll(".mode-tab").forEach(t => {
+  t.onclick = () => {
+    currentMode = t.dataset.mode;
+    sessionStorage.setItem("mode", currentMode);
+    document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x === t));
+    renderAll();
+  };
+});
+document.querySelectorAll("#filterPills .f-pill").forEach(p => {
+  p.onclick = () => {
+    const clicked = p.dataset.filter;
+    currentFilter = (clicked !== "all" && currentFilter === clicked) ? "all" : clicked;
+    document.querySelectorAll("#filterPills .f-pill").forEach(x => x.classList.toggle("active", x.dataset.filter === currentFilter));
+    renderDaily();
+  };
+});
+document.getElementById("addHabitBtn").onclick = () => {
+  const name = document.getElementById("newName").value.trim();
+  if (!name) return;
+  const type = document.getElementById("newType").value;
+  const target = parseInt(document.getElementById("newTarget").value || "0", 10) || undefined;
+  const custom = getCustomHabits();
+  const nextId = getAllHabits().reduce((m, x) => Math.max(m, x.id), 0) + 1;
+  custom.push({ id: nextId, name, type, target });
+  localStorage.setItem("custom_habits", JSON.stringify(custom));
+  if (type === "count" && target > 0) {
+    localStorage.setItem(`step:${nextId}`, String(defaultStepForTarget(target)));
+  }
+  document.getElementById("newName").value = "";
+  document.getElementById("newTarget").value = "";
+  renderAll();
+};
+
+document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x.dataset.mode === currentMode));
+
+// Theme & accent
+function applyTheme() {
+  const mode = localStorage.getItem("theme_mode") || "auto";
+  const accent = localStorage.getItem("theme_accent") || "orange";
+  const root = document.documentElement;
+  if (mode === "auto") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", mode);
+  if (accent === "orange") root.removeAttribute("data-accent");
+  else root.setAttribute("data-accent", accent);
+  const isDark = mode === "dark" || (mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const tBtn = document.getElementById("themeBtn");
+  if (tBtn) tBtn.textContent = isDark ? L("☀️ Light", "☀️ 라이트") : L("🌙 Dark", "🌙 다크");
+  document.querySelectorAll("[data-set-theme]").forEach(b => b.classList.toggle("active", b.dataset.setTheme === mode));
+  document.querySelectorAll("[data-set-accent]").forEach(b => b.classList.toggle("active", b.dataset.setAccent === accent));
+}
+document.getElementById("themeBtn").onclick = () => {
+  const mode = localStorage.getItem("theme_mode") || "auto";
+  const isDark = mode === "dark" || (mode === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  localStorage.setItem("theme_mode", isDark ? "light" : "dark");
+  applyTheme();
+};
+document.querySelectorAll("[data-set-theme]").forEach(b => {
+  b.onclick = () => {
+    localStorage.setItem("theme_mode", b.dataset.setTheme);
+    applyTheme();
+  };
+});
+document.querySelectorAll("[data-set-accent]").forEach(b => {
+  b.onclick = () => {
+    localStorage.setItem("theme_accent", b.dataset.setAccent);
+    applyTheme();
+  };
+});
+applyTheme();
+
+// First-visit welcome banner
+const welcomeBanner = document.getElementById("welcomeBanner");
+if (localStorage.getItem("welcome_dismissed") !== "1") {
+  welcomeBanner.classList.remove("hidden");
+}
+document.getElementById("welcomeCloseBtn").onclick = () => {
+  localStorage.setItem("welcome_dismissed", "1");
+  welcomeBanner.classList.add("hidden");
+};
+document.getElementById("welcomeGuideBtn").onclick = () => {
+  localStorage.setItem("welcome_dismissed", "1");
+  welcomeBanner.classList.add("hidden");
+  currentMode = "guide";
+  sessionStorage.setItem("mode", "guide");
+  document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x.dataset.mode === "guide"));
+  renderAll();
+};
+
+// Backup export & restore
+let pendingRestoreData = null;
+document.getElementById("exportBackupBtn").onclick = () => {
+  const data = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k) data[k] = localStorage.getItem(k);
+  }
+  const payload = JSON.stringify({ app: "Jaksim365", exportedAt: new Date().toISOString(), data }, null, 2);
+  const blob = new Blob([payload], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Jaksim365_backup_${TODAY}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  document.getElementById("backupStatusMsg").textContent = L(
+    `✅ Saved ${Object.keys(data).length} items to a backup file.`,
+    `✅ ${Object.keys(data).length}개 항목을 백업 파일로 저장했어요.`
+  );
+};
+document.getElementById("importBackupInput").onchange = (ev) => {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(String(reader.result || "{}"));
+      const data = parsed && typeof parsed.data === "object" ? parsed.data : parsed;
+      const keys = Object.keys(data || {});
+      if (!keys.length) throw new Error("empty");
+      pendingRestoreData = data;
+      document.getElementById("backupConfirmText").textContent = L(
+        `Found ${keys.length} records in the backup file. Overwrite your current records with them?`,
+        `백업 파일에서 ${keys.length}개 기록을 찾았어요. 지금 기록에 덮어써서 복원할까요?`
+      );
+      document.getElementById("backupConfirmBox").classList.remove("hidden");
+      document.getElementById("backupStatusMsg").textContent = "";
+    } catch (e) {
+      document.getElementById("backupStatusMsg").textContent = L(
+        "⚠️ This is not a valid Jaksim365 backup (.json) file.",
+        "⚠️ 올바른 작심365 백업(.json) 파일이 아닙니다."
+      );
+    }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+};
+document.getElementById("cancelRestoreBtn").onclick = () => {
+  pendingRestoreData = null;
+  document.getElementById("backupConfirmBox").classList.add("hidden");
+};
+document.getElementById("confirmRestoreBtn").onclick = () => {
+  if (!pendingRestoreData) return;
+  Object.entries(pendingRestoreData).forEach(([k, v]) => {
+    if (v !== null && v !== undefined) localStorage.setItem(k, String(v));
+  });
+  const count = Object.keys(pendingRestoreData).length;
+  pendingRestoreData = null;
+  document.getElementById("backupConfirmBox").classList.add("hidden");
+  document.getElementById("backupStatusMsg").textContent = L(
+    `✅ Restored ${count} records successfully!`,
+    `✅ ${count}개 기록을 성공적으로 복원했어요!`
+  );
+  applyTheme();
+  renderAll();
+};
+
+renderAll();
+
+
+/* ---------- Jaksim365 Pi Next Hackathon boot ---------- */
+applyLang();
+document.getElementById("langBtn").onclick = toggleLang;
+renderAll();
+updatePiUi();
+initPiSdk();
+
+</script>
+</body>
+</html>
