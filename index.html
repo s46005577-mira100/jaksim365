@@ -25,6 +25,7 @@
     --stamp-soft: #F7ECE6;
     --prio-high: #264B7A;
     --shadow: 0 4px 20px rgba(24, 26, 23, 0.045);
+    --dock-shadow: 0 6px 14px -5px rgba(24, 26, 23, 0.20);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -42,6 +43,7 @@
       --stamp-soft: rgba(212, 138, 98, 0.16);
       --prio-high: #7BA3D6;
       --shadow: 0 4px 20px rgba(0, 0, 0, 0.34);
+      --dock-shadow: 0 6px 14px -5px rgba(0, 0, 0, 0.55);
     }
   }
   :root[data-theme="dark"] {
@@ -59,6 +61,7 @@
     --stamp-soft: rgba(212, 138, 98, 0.16);
     --prio-high: #7BA3D6;
     --shadow: 0 4px 20px rgba(0, 0, 0, 0.34);
+    --dock-shadow: 0 6px 14px -5px rgba(0, 0, 0, 0.55);
   }
   :root[data-accent="blue"] { --stamp: #2563EB; --stamp-soft: rgba(37, 99, 235, 0.12); --body: #1E40AF; }
   :root[data-theme="dark"][data-accent="blue"] { --stamp: #60A5FA; --stamp-soft: rgba(96, 165, 250, 0.16); --body: #93C5FD; }
@@ -101,6 +104,7 @@
     font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
     line-height: 1.45;
     overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .wrap {
@@ -113,13 +117,53 @@
   .hero {
     position: relative;
     overflow: hidden;
-    background: linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 165%);
+    background: linear-gradient(145deg, var(--surface) 0%, var(--surface) 58%, var(--surface-2) 100%);
     border: 1px solid var(--line);
-    border-radius: 22px;
-    padding: 18px 18px 14px;
+    border-bottom: none;
+    border-radius: 22px 22px 0 0;
+    padding: 18px 18px 10px;
+    margin-bottom: 0;
+  }
+  /* Date bar: at rest it is the bottom strip of the header card.
+     Only the Today tab pins it to the top of the screen; the other tabs
+     let it scroll away like ordinary content. */
+  .date-dock {
+    position: relative;
+    z-index: 60;
+    padding: 4px 18px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-top: none;
+    border-radius: 0 0 22px 22px;
     box-shadow: 0 10px 28px rgba(24, 26, 23, 0.05), var(--shadow);
     margin-bottom: 14px;
   }
+  body[data-mode="daily"] .date-dock {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+  }
+  .date-dock::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 6px 16px rgba(24, 26, 23, 0.08);
+    opacity: 0;
+    pointer-events: none;
+    z-index: -1;
+  }
+  body[data-mode="daily"] .date-dock.is-stuck {
+    border-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  body[data-mode="daily"] .date-dock.is-stuck::before { opacity: 1; }
   .hero::before {
     content: "";
     position: absolute;
@@ -200,7 +244,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 14px;
+    margin-top: 0;
     min-width: 0;
   }
   .nav-btn {
@@ -350,15 +394,19 @@
   /* Habit Cards */
   .habit-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 9px;
-  }
-  @media (min-width: 720px) {
-    .habit-grid { grid-template-columns: 1fr 1fr; }
+    min-width: 0;
+    max-width: 100%;
   }
 
   .h-card {
     position: relative;
+    min-width: 0;
+    max-width: 100%;
+    /* check-type and count-type one-line cards share this exact height */
+    min-height: 76px;
+    overflow-x: hidden;
     background: var(--surface);
     border: 1px solid var(--line);
     border-left: 4px solid var(--body);
@@ -396,6 +444,7 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
+    max-width: 100%;
     /* 190px is the narrowest the name column may get before the buttons drop
        to their own line (flex-wrap on .h-card) instead of squeezing the name. */
     flex: 1 1 190px;
@@ -407,7 +456,7 @@
     width: 24px;
     flex-shrink: 0;
   }
-  .h-info { min-width: 0; flex: 1 1 auto; }
+  .h-info { min-width: 0; max-width: 100%; flex: 1 1 auto; }
   .h-badges {
     display: flex;
     align-items: center;
@@ -473,14 +522,19 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
+    max-width: 100%;
     flex: 1 1 auto;
   }
   .h-name {
     font-size: 17px;
     font-weight: 600;
-    word-break: keep-all;
+    flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
+    word-break: break-word;
+    word-break: keep-all;
     overflow-wrap: anywhere;
+    white-space: normal;
     cursor: pointer;
   }
   .h-edit-btn {
@@ -563,7 +617,7 @@
     border-color: var(--stamp);
     background: linear-gradient(135deg, #E87D35, var(--stamp));
     color: #fff;
-    transform: scale(1.07) rotate(-6deg);
+    transform: scale(1.07) rotate(0deg);
     box-shadow: 0 4px 14px rgba(217, 107, 39, 0.38);
   }
 
@@ -582,8 +636,8 @@
     background: var(--surface-2);
     color: var(--ink);
     border-radius: 9px;
-    height: 36px;
-    padding: 0 9px;
+    height: 44px;
+    padding: 0 10px;
     font-size: 13.5px;
     font-weight: 700;
     cursor: pointer;
@@ -603,7 +657,7 @@
   }
   .c-input {
     width: 56px;
-    height: 36px;
+    height: 44px;
     text-align: center;
     border: 1px solid var(--line);
     border-radius: 9px;
@@ -629,23 +683,76 @@
     box-shadow: 0 3px 10px rgba(217, 107, 39, 0.32);
   }
 
-  /* Weekly matrix */
+  /* Weekly matrix.
+     The header row lives in its own horizontally scrolling strip above the table;
+     that strip is the sticky element (top: 0) while scrolling the page, and its
+     scrollLeft mirrors the body table so the date columns stay pixel-aligned. */
   .matrix-wrap {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
-    overflow: hidden;
     box-shadow: var(--shadow);
   }
+  .matrix-table-zone { min-width: 0; }
+  .matrix-head-dock {
+    position: -webkit-sticky;
+    position: sticky;
+    top: 0;
+    z-index: 55;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--line);
+    border-radius: 15px 15px 0 0;
+  }
+  /* Full-width covers behind the pinned header, in the page's own background
+     colour so they blend in. They stop at the header's border-box edges so
+     the header's 1px side borders stay visible on top of them. */
+  .matrix-head-dock::before,
+  .matrix-head-dock::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    bottom: 0;
+    width: 100vw;
+    background: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    z-index: -1;
+  }
+  .matrix-head-dock::before { right: calc(100% + 1px); }
+  .matrix-head-dock::after { left: calc(100% + 1px); }
+  .matrix-head-dock.is-stuck {
+    margin-left: -1px;
+    margin-right: -1px;
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: 0 -1px 0 0 var(--bg), var(--dock-shadow);
+  }
+  .matrix-head-dock.is-stuck::before,
+  .matrix-head-dock.is-stuck::after { opacity: 1; }
+  .matrix-head-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-width: 0;
+    border-radius: inherit;
+    scrollbar-width: none;
+  }
+  .matrix-head-scroll::-webkit-scrollbar { display: none; }
   .matrix-scroll {
     overflow-x: auto;
+    overflow-y: hidden;
     min-width: 0;
+    border-radius: 0 0 15px 15px;
   }
   table.matrix {
     width: 100%;
+    min-width: 513px;
+    table-layout: fixed;
     border-collapse: collapse;
     font-size: 13.5px;
   }
+  table.matrix col.col-name { width: 28.85%; }
+  table.matrix col.col-day { width: 10.164%; }
   table.matrix th, table.matrix td {
     border-bottom: 1px solid var(--line);
     padding: 8px 6px;
@@ -654,9 +761,9 @@
   table.matrix th {
     background: var(--surface-2);
     font-weight: 700;
-    position: sticky;
-    top: 0;
   }
+  /* the pinned dock draws the single 1px line under the header (no doubled line) */
+  table.matrix.matrix-head th { border-bottom: none; }
   table.matrix td.name-col, table.matrix th.name-col {
     text-align: left;
     padding-left: 12px;
@@ -664,7 +771,6 @@
     left: 0;
     background: var(--surface);
     z-index: 1;
-    min-width: 148px;
     border-right: 1px solid var(--line);
   }
   table.matrix th.name-col { background: var(--surface-2); z-index: 2; text-align: center; padding-left: 8px; padding-right: 8px; }
@@ -794,8 +900,8 @@
   }
   @keyframes stampPop {
     0% { transform: scale(0.85) rotate(0deg); }
-    55% { transform: scale(1.22) rotate(-10deg); }
-    100% { transform: scale(1.06) rotate(-6deg); }
+    55% { transform: scale(1.22) rotate(-6deg); }
+    100% { transform: scale(1.06) rotate(0deg); }
   }
   .stamp-btn.just-stamped {
     animation: stampPop 0.34s cubic-bezier(0.2, 1.2, 0.3, 1);
@@ -969,6 +1075,10 @@
     gap: 6px;
     flex-shrink: 0;
     flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    /* 50px (same as the stamp button) on every card keeps row heights equal */
+    min-height: 50px;
     /* stays pinned right, also on the second line when the row wraps */
     margin-left: auto;
   }
@@ -977,11 +1087,12 @@
     background: var(--surface-2);
     color: var(--ink-muted);
     border-radius: 8px;
-    height: 32px;
-    padding: 0 9px;
+    height: 44px;
+    padding: 0 10px;
     font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
+    flex-shrink: 0;
   }
   .skip-btn.active {
     background: var(--ink);
@@ -989,12 +1100,26 @@
     border-color: var(--ink);
   }
 
-  /* Narrow phones (320~480px): the row wraps on its own when the name column
-     would fall under 150px, so Rest / target / count buttons move to a second
-     right-aligned line instead of overlapping or cutting the habit name.
-     Wide screens keep the single-line row. */
+  /* Phones (up to 560px): every card uses the same two lines — title on top,
+     right-aligned actions underneath — so one-line check-type and count-type
+     cards are exactly the same height and buttons never share a line with the
+     title. 28px title row + 8px gap + 50px actions + 24px padding + 2px border. */
+  @media (max-width: 560px) {
+    .h-card { padding: 12px 14px; gap: 8px; min-height: 112px; }
+    .h-left { flex: 1 1 100%; gap: 10px; }
+    .card-actions { width: 100%; margin-left: 0; }
+  }
+  /* Two-column cards (720px+) are as narrow as phone cards, so they take the
+     same two-line shape and the same 112px height. */
+  @media (min-width: 720px) {
+    .habit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .h-card { min-height: 112px; }
+    .h-left { flex: 1 1 100%; max-width: 100%; }
+    .card-actions { width: 100%; margin-left: 0; }
+  }
+  /* Narrow phones (320~380px): 28 + 8 + 50 + 22 padding + 2 border = 110px */
   @media (max-width: 380px) {
-    .h-card { padding: 11px 12px; gap: 8px; }
+    .h-card { padding: 11px 12px; gap: 8px; min-height: 110px; }
     .h-left { gap: 8px; }
     .h-num { width: 20px; font-size: 12px; }
     .drag-handle.daily-handle { width: 22px; }
@@ -1197,11 +1322,13 @@
   }
   .heatmap-grid {
     display: grid;
-    grid-template-columns: repeat(10, 1fr);
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     gap: 5px;
   }
   .hm-cell {
     aspect-ratio: 1;
+    min-width: 0;
+    padding: 0;
     border-radius: 7px;
     display: flex;
     flex-direction: column;
@@ -1475,6 +1602,60 @@
     font-weight: 700;
     cursor: pointer;
   }
+  .guide-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .guide-controls-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  #guidePlayBtn {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13.5px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  #guidePrevBtn, #guideNextBtn { margin: 0; padding: 6px 10px; flex-shrink: 0; }
+  #guideTimeLbl {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* Folded cover screen (≤380px): keep all four tabs on screen, shrink the
+     30-day calendar cells and the weekly report so nothing is clipped. */
+  @media (max-width: 380px) {
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      width: 100%;
+      overflow: visible;
+    }
+    .mode-tab { width: 100%; padding: 9px 4px; text-align: center; }
+    .heatmap-grid { gap: 4px; }
+    .hm-cell { font-size: 10.5px; border-radius: 5px; }
+    .rsc-head { flex-wrap: wrap; }
+    .rsc-head > div:first-child { min-width: 0; flex: 1 1 190px; }
+    .rsc-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .rsc-stat { min-width: 0; padding: 8px 4px; overflow: hidden; }
+    .rsc-stat span { font-size: 11px; white-space: nowrap; letter-spacing: -0.03em; }
+    .rsc-stat b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .guide-controls { gap: 6px 4px; }
+    .guide-controls-btns { gap: 4px; }
+    #guidePlayBtn { padding: 0 10px; }
+    #guidePrevBtn, #guideNextBtn { padding: 6px 7px; }
+    #guideTimeLbl { font-size: 11px; }
+  }
 
   /* ---- Pi Next Hackathon additions ---- */
   .pi-card {
@@ -1568,13 +1749,16 @@
       <button type="button" class="sound-btn lang-btn" id="langBtn">🌐 한국어</button>
     </div>
 
+  </section>
+
+  <div class="date-dock" id="dateDock">
     <div class="date-bar">
       <button class="nav-btn" id="prevWeek" title="Previous week" data-ko-title="이전 주">◀</button>
       <div class="day-strip" id="dayStrip"></div>
       <button class="nav-btn" id="nextWeek" title="Next week" data-ko-title="다음 주">▶</button>
       <button class="today-btn" id="goTodayBtn" title="Go to today" data-ko-title="오늘로 이동" data-ko="오늘">Today</button>
     </div>
-  </section>
+  </div>
 
   <section class="pi-card" id="piCard" aria-label="Pi Network account">
     <div class="pi-left">
@@ -1643,8 +1827,15 @@
   </section>
 
   <section id="matrixView" class="matrix-wrap hidden">
-    <div class="matrix-scroll">
-      <table class="matrix" id="matrixTable"></table>
+    <div class="matrix-table-zone">
+      <div class="matrix-head-dock" id="matrixHeadDock">
+        <div class="matrix-head-scroll" id="matrixHeadScroll">
+          <table class="matrix matrix-head" id="matrixHeadTable" aria-hidden="true"></table>
+        </div>
+      </div>
+      <div class="matrix-scroll" id="matrixScroll">
+        <table class="matrix" id="matrixTable"></table>
+      </div>
     </div>
     <div class="report-share-card" id="weeklyReportCard"></div>
   </section>
@@ -1741,13 +1932,13 @@
         <img id="guideSlideImg" src="guide_0.png" alt="사용안내 화면" style="width:100%;max-height:460px;object-fit:contain;display:block;margin:0 auto;">
         <div style="padding:10px 12px;background:var(--surface-2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;">
           <input type="range" id="guideSeek" min="0" max="126.72" step="0.1" value="0" style="width:100%;accent-color:var(--stamp);cursor:pointer;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button type="button" id="guidePlayBtn" class="add-btn" style="height:34px;padding:0 14px;font-size:13.5px;">▶ 재생</button>
-              <button type="button" id="guidePrevBtn" class="guide-jump" style="margin:0;padding:6px 10px;">◀</button>
-              <button type="button" id="guideNextBtn" class="guide-jump" style="margin:0;padding:6px 10px;">▶</button>
+          <div class="guide-controls">
+            <div class="guide-controls-btns">
+              <button type="button" id="guidePlayBtn" class="add-btn">▶ 재생</button>
+              <button type="button" id="guidePrevBtn" class="guide-jump">◀</button>
+              <button type="button" id="guideNextBtn" class="guide-jump">▶</button>
             </div>
-            <span id="guideTimeLbl" style="font-family:'JetBrains Mono',monospace;font-size:12.5px;color:var(--ink-muted);font-weight:700;">00:00 / 02:06</span>
+            <span id="guideTimeLbl">00:00 / 02:06</span>
           </div>
         </div>
       </div>
@@ -2210,6 +2401,7 @@ function getDow(dateStr) {
 const TODAY = fmtDate(new Date());
 let selectedDate = sessionStorage.getItem("selDate") || TODAY;
 let weekStart = sessionStorage.getItem("weekStart") || addDays(TODAY, -3);
+let lastStripFocusKey = null;
 let currentMode = sessionStorage.getItem("mode") || "daily";
 let currentFilter = "all";
 let soundOn = sessionStorage.getItem("soundOn") !== "0";
@@ -2613,6 +2805,20 @@ function renderHeader() {
     };
     strip.appendChild(btn);
   }
+  // Keep the selected day visible inside the (horizontally scrolling) date strip,
+  // so the pinned bar always shows which date is selected even at 320px.
+  const stripKey = `${weekStart}|${selectedDate}`;
+  if (stripKey !== lastStripFocusKey) {
+    lastStripFocusKey = stripKey;
+    const activePill = strip.querySelector(".day-pill.active");
+    if (activePill) {
+      const sr = strip.getBoundingClientRect();
+      const ar = activePill.getBoundingClientRect();
+      strip.scrollLeft += (ar.left + ar.width / 2) - (sr.left + sr.width / 2);
+    } else {
+      strip.scrollLeft = 0;
+    }
+  }
 }
 
 const FORTUNES = [
@@ -2896,16 +3102,25 @@ function renderDaily() {
   });
 }
 
+function syncMatrixScroll() {
+  const head = document.getElementById("matrixHeadScroll");
+  const body = document.getElementById("matrixScroll");
+  if (head && body && head.scrollLeft !== body.scrollLeft) head.scrollLeft = body.scrollLeft;
+}
+
 function renderMatrix() {
   const habits = getAllHabits();
   const days = Array.from({ length: 7 }, (_, i) => addDays(selectedDate, i - 6));
   const tbl = document.getElementById("matrixTable");
-  let html = `<thead><tr><th class="name-col">${L("Habit", "습관리스트")}</th>`;
+  const headTbl = document.getElementById("matrixHeadTable");
+  const cols = `<colgroup><col class="col-name">${days.map(() => '<col class="col-day">').join("")}</colgroup>`;
+  let headHtml = `<thead><tr><th class="name-col">${L("Habit", "습관리스트")}</th>`;
   for (const d of days) {
     const cls = d === TODAY ? ' class="today-col"' : "";
-    html += `<th${cls}>${Number(d.split("-")[2])}${LANG === "ko" ? "일" : ""}<br><span style="font-weight:400;opacity:.7">${getDow(d)}</span></th>`;
+    headHtml += `<th${cls}>${Number(d.split("-")[2])}${LANG === "ko" ? "일" : ""}<br><span style="font-weight:400;opacity:.7">${getDow(d)}</span></th>`;
   }
-  html += `</tr></thead><tbody>`;
+  headHtml += `</tr></thead>`;
+  let html = `<tbody>`;
   for (const h of habits) {
     html += `<tr><td class="name-col ${h.prio === "high" ? "prio-high" : ""}">${h.name}</td>`;
     for (const d of days) {
@@ -2919,7 +3134,9 @@ function renderMatrix() {
     html += `</tr>`;
   }
   html += `</tbody>`;
-  tbl.innerHTML = html;
+  if (headTbl) headTbl.innerHTML = cols + headHtml;
+  tbl.innerHTML = cols + html;
+  syncMatrixScroll();
   renderWeeklyReportCard(habits, days);
 }
 
@@ -2956,7 +3173,7 @@ function renderWeeklyReportCard(habits, days) {
           <div style="font-size:12px;color:var(--ink-muted);">${L(`${rangeTxt} · 7-day rate ${pct}%`, `${rangeTxt} · 7일 달성률 ${pct}%`)}</div>
         </div>
       </div>
-      <button type="button" class="guide-jump" id="toggleWeeklyTextBtn" style="margin:0;padding:6px 11px;font-size:12.5px;">${L("📝 View as text", "📝 텍스트 보기")}</button>
+      <button type="button" class="guide-jump" id="toggleWeeklyTextBtn" style="margin:0 0 0 auto;padding:6px 11px;font-size:12.5px;white-space:nowrap;">${L("📝 View as text", "📝 텍스트 보기")}</button>
     </div>
     <div class="rsc-stats">
       <div class="rsc-stat"><b>${dn}${LANG === "ko" ? "회" : ""}</b><span>${L("Total done", "총 완료")}</span></div>
@@ -3021,7 +3238,9 @@ function renderStats() {
     cell.textContent = String(Number(ds.split("-")[2]));
     cell.onclick = () => {
       selectedDate = ds;
+      weekStart = addDays(ds, -3);
       sessionStorage.setItem("selDate", ds);
+      sessionStorage.setItem("weekStart", weekStart);
       currentMode = "daily";
       sessionStorage.setItem("mode", "daily");
       document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x.dataset.mode === "daily"));
@@ -3189,7 +3408,7 @@ function renderStats() {
     titleDiv.appendChild(nameInp);
     row.appendChild(titleDiv);
     const btns = document.createElement("div");
-    btns.style.cssText = "display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap;";
+    btns.style.cssText = "display:flex;align-items:center;gap:5px;flex-shrink:0;flex-wrap:wrap;max-width:100%;";
     if (pendingDeleteId !== h.id) {
       const prioSel = document.createElement("select");
       prioSel.style.cssText = "height:30px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:11px;padding:0 4px;";
@@ -3338,7 +3557,10 @@ function renderBadges(habits, totalChecks, streak) {
     </div>`).join("");
 }
 
+let dateDockUpdate = null;
+
 function renderAll() {
+  document.body.dataset.mode = currentMode;
   renderHeader();
   document.getElementById("todoSection").classList.toggle("hidden", currentMode !== "daily");
   document.getElementById("dailyView").classList.toggle("hidden", currentMode !== "daily");
@@ -3357,6 +3579,7 @@ function renderAll() {
     renderMemo();
   } else if (currentMode === "matrix") renderMatrix();
   else if (currentMode === "stats") renderStats();
+  if (dateDockUpdate) dateDockUpdate();
 }
 
 document.querySelectorAll(".guide-jump[data-jump]").forEach(btn => {
@@ -3625,6 +3848,51 @@ document.getElementById("confirmRestoreBtn").onclick = () => {
   applyTheme();
   renderAll();
 };
+
+// Tab-specific sticky headers:
+//  - Today: the date bar pins to the top edge
+//  - Last 7 days: the date bar scrolls away; the 7-day table header pins instead,
+//    with its horizontal scroll mirrored to the table below
+//  - Manage · Stats / Guide: nothing pins
+(function initTabSticky() {
+  const dock = document.getElementById("dateDock");
+  const headDock = document.getElementById("matrixHeadDock");
+  const headScroll = document.getElementById("matrixHeadScroll");
+  const bodyScroll = document.getElementById("matrixScroll");
+
+  const update = () => {
+    if (dock) {
+      const stuck = currentMode === "daily" && dock.getBoundingClientRect().top <= 0.5;
+      dock.classList.toggle("is-stuck", stuck);
+    }
+    if (headDock) {
+      const r = headDock.getBoundingClientRect();
+      const stuck = currentMode === "matrix" && r.top <= 0.5 && r.bottom > 1;
+      headDock.classList.toggle("is-stuck", stuck);
+    }
+  };
+  dateDockUpdate = update;
+
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(() => { ticking = false; update(); });
+    }
+  }, { passive: true });
+  window.addEventListener("resize", update);
+
+  if (headScroll && bodyScroll) {
+    // Keep the pinned header's columns locked to the table columns while scrolling sideways.
+    bodyScroll.addEventListener("scroll", () => {
+      if (headScroll.scrollLeft !== bodyScroll.scrollLeft) headScroll.scrollLeft = bodyScroll.scrollLeft;
+    }, { passive: true });
+    headScroll.addEventListener("scroll", () => {
+      if (bodyScroll.scrollLeft !== headScroll.scrollLeft) bodyScroll.scrollLeft = headScroll.scrollLeft;
+    }, { passive: true });
+  }
+  update();
+})();
 
 renderAll();
 
