@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Jaksim365 — Terms of Service</title>
+<meta name="description" content="Terms of Service for Jaksim365, a free local-first daily habit tracker web app available at mira365.kr and in the Pi Browser.">
+<meta name="theme-color" content="#F6F5F1">
+<link rel="icon" type="image/png" href="app_icon_1024.png">
+<style>
+  :root {
+    --bg: #F6F5F1;
+    --surface: #FFFFFF;
+    --surface-2: #ECEAE3;
+    --ink: #181A17;
+    --ink-muted: #686B63;
+    --line: #E2DFD7;
+    --body: #1B4332;
+    --body-soft: #E8F0EC;
+    --stamp: #B5653A;
+    --stamp-soft: #F7ECE6;
+    --shadow: 0 4px 20px rgba(24, 26, 23, 0.045);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121412;
+      --surface: #1A1D19;
+      --surface-2: #232722;
+      --ink: #EEEDE8;
+      --ink-muted: #9A9D94;
+      --line: #2E332C;
+      --body: #74C69D;
+      --body-soft: rgba(116, 198, 157, 0.14);
+      --stamp: #D48A62;
+      --stamp-soft: rgba(212, 138, 98, 0.16);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.34);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Segoe UI', Roboto, sans-serif;
+    line-height: 1.7;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  a { color: var(--stamp); }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 28px 20px 64px; }
+
+  header.hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+  }
+  .logo {
+    flex: 0 0 auto;
+    width: 54px;
+    height: 54px;
+    border-radius: 14px;
+    background: #F7F3EA;
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 20px;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+  .logo .c1 { color: #E11D48; }
+  .logo .c2 { color: #2563EB; }
+  .logo .c3 { color: #EAB308; }
+  .hero h1 { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -0.02em; }
+  .hero p { margin: 4px 0 0; color: var(--ink-muted); font-size: 14px; font-weight: 600; }
+
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 16px 0 22px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-muted);
+  }
+  .pill.strong { background: var(--stamp-soft); color: var(--stamp); border-color: transparent; }
+
+  .summary {
+    background: var(--body-soft);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+  }
+  .summary h2 { margin: 0 0 8px; font-size: 17px; color: var(--body); }
+  .summary ul { margin: 0; padding-left: 20px; }
+  .summary li { margin: 4px 0; font-size: 14.5px; }
+
+  section.card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 22px 22px;
+    margin-bottom: 14px;
+  }
+  section.card h2 {
+    margin: 0 0 10px;
+    font-size: 19px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  section.card h2 .num {
+    color: var(--stamp);
+    font-size: 14px;
+    font-weight: 800;
+    min-width: 24px;
+  }
+  section.card p { margin: 8px 0; font-size: 15px; }
+  section.card ul { margin: 8px 0; padding-left: 20px; }
+  section.card li { margin: 5px 0; font-size: 15px; }
+  .muted { color: var(--ink-muted); }
+  .kv {
+    display: grid;
+    grid-template-columns: 150px 1fr;
+    gap: 4px 12px;
+    margin: 10px 0 0;
+    font-size: 14.5px;
+  }
+  .kv dt { color: var(--ink-muted); font-weight: 700; }
+  .kv dd { margin: 0; font-weight: 600; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.92em;
+    background: var(--surface-2);
+    border-radius: 6px;
+    padding: 1px 6px;
+  }
+
+  .ko-summary {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    box-shadow: var(--shadow);
+    padding: 22px;
+    margin-top: 28px;
+  }
+  .ko-summary h2 { margin: 0 0 4px; font-size: 19px; }
+  .ko-summary .disclaimer { color: var(--ink-muted); font-size: 13px; margin: 0 0 12px; }
+  .ko-summary h3 { margin: 14px 0 4px; font-size: 15.5px; }
+  .ko-summary p, .ko-summary li { font-size: 14.5px; }
+  .ko-summary ul { margin: 4px 0; padding-left: 20px; }
+
+  footer {
+    margin-top: 26px;
+    text-align: center;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 1.9;
+  }
+  footer a { font-weight: 700; text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+  footer .sep { margin: 0 6px; opacity: 0.5; }
+
+  @media (max-width: 480px) {
+    .wrap { padding: 16px 14px 48px; }
+    header.hero { padding: 14px 16px; border-radius: 16px; }
+    .hero h1 { font-size: 22px; }
+    section.card, .ko-summary { padding: 18px 16px; border-radius: 16px; }
+    section.card h2 { font-size: 17px; }
+    .kv { grid-template-columns: 1fr; }
+    .kv dt { margin-top: 6px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="logo" aria-hidden="true"><span class="c1">3</span><span class="c2">6</span><span class="c3">5</span></div>
+    <div>
+      <h1>Jaksim365 — Terms of Service</h1>
+      <p>Daily habit &amp; routine tracker</p>
+    </div>
+  </header>
+
+  <div class="meta-row">
+    <span class="pill strong">Effective date: 2026-12-23</span>
+    <span class="pill">App: Jaksim365</span>
+    <span class="pill">Free to use · Local-first</span>
+  </div>
+
+  <div class="summary">
+    <h2>In plain words</h2>
+    <ul>
+      <li>Jaksim365 is a <strong>free habit tracker</strong>. Use it for your own daily routines.</li>
+      <li>Your habits and check-in records are stored <strong>only on your own device</strong> (browser local storage). We do not run a server that collects them.</li>
+      <li>Signing in with Pi is optional and uses <strong>Pi SDK v2.0 with only the <code>username</code> scope</strong>. There are no payments, no wallet access, and no Pi transactions in the app.</li>
+      <li>The app and its messages (including the Fortune Cookie) are for motivation and fun only — they are <strong>not medical, health, or financial advice</strong>.</li>
+      <li>The app is provided <strong>“as is”</strong> without warranties. You are responsible for your own backups and for how you use the app.</li>
+      <li>Questions: <strong><a href="mailto:s46005577@gmail.com">s46005577@gmail.com</a></strong></li>
+    </ul>
+  </div>
+
+  <section class="card">
+    <h2><span class="num">1</span> About these Terms and the Service</h2>
+    <p>These Terms of Service (the “Terms”) govern your use of <strong>Jaksim365</strong> (the “App” or the “Service”), a free daily habit and routine tracking web application.</p>
+    <dl class="kv">
+      <dt>App name</dt><dd>Jaksim365</dd>
+      <dt>Web app</dt><dd><a href="https://mira365.kr/jaksim365/">https://mira365.kr/jaksim365/</a></dd>
+      <dt>Pi Browser app</dt><dd><a href="https://jaksim0561.pinet.com">https://jaksim0561.pinet.com</a></dd>
+      <dt>Operator contact</dt><dd><a href="mailto:s46005577@gmail.com">s46005577@gmail.com</a></dd>
+      <dt>Effective date</dt><dd>December 23, 2026</dd>
+    </dl>
+    <p>By accessing or using the App, you agree to these Terms. If you do not agree, please do not use the App.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">2</span> Who may use the App</h2>
+    <p>You may use the App for personal, non-commercial purposes. If you are under the age of majority in your jurisdiction, use the App only with the involvement of a parent or guardian. You may not use the App if applicable law prohibits you from doing so or if your access has been suspended for a violation of these Terms.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">3</span> Your data and local storage</h2>
+    <p>Jaksim365 is designed to be <strong>local-first</strong>. Your habits, check-in records, notes, to-do items, settings, and streaks are stored <strong>only in your own browser on your own device</strong> (local storage).</p>
+    <ul>
+      <li>We do <strong>not</strong> operate a server that collects, receives, or stores your habit data.</li>
+      <li>Habit data is <strong>not</strong> sent to us, to Pi Network, or to any third party, and is not synchronized across devices.</li>
+      <li>You can export your records as a JSON backup file from inside the App, and restore them from that file. Backup files are created on your device and remain entirely under your control.</li>
+      <li>If you clear your browser storage, use private browsing, uninstall or reset your device, or change browsers, your records may be lost. <strong>Keep your own backups.</strong></li>
+      <li>You are responsible for the content you enter and for keeping your device and backup files secure.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">4</span> Pi Network sign-in (optional)</h2>
+    <p>The App works fully without signing in. When you open the App in the Pi Browser, you may optionally sign in with your Pi account using the <strong>Pi SDK v2.0</strong>.</p>
+    <ul>
+      <li>Sign-in requests only the <strong><code>username</code></strong> scope. The App does <strong>not</strong> request payments, does not request wallet access, and does not initiate or process any Pi transactions.</li>
+      <li>To establish a session, the sign-in access token is exchanged with the Pi App Studio backend login endpoint. The returned session token and username are kept only in JavaScript memory for the current page view; they are not written to device storage. Reloading the page returns the App to local mode.</li>
+      <li>Your use of the Pi Browser and your Pi account is also subject to Pi Network’s own terms and policies. We are not responsible for Pi Network, the Pi SDK, or the Pi Browser.</li>
+    </ul>
+    <p>For details on how the App handles information, see the <a href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">5</span> Not medical, health, or financial advice</h2>
+    <p>Jaksim365 is a self-tracking tool. Progress percentages, streaks, badges, the routine garden (habit garden), weekly reports, and the Fortune Cookie message are provided for <strong>motivation and entertainment only</strong>. They are not medical, psychological, health, nutritional, fitness, or financial advice, and they are not a diagnosis, treatment, or substitute for professional advice.</p>
+    <p>Always consult a qualified professional before making decisions about your health, safety, or finances. You use the App and rely on its content at your own discretion and responsibility.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">6</span> Acceptable use and license</h2>
+    <p>Subject to these Terms, you are granted a personal, limited, non-exclusive, non-transferable, revocable license to use the App for your own personal purposes.</p>
+    <p>You agree <strong>not</strong> to:</p>
+    <ul>
+      <li>copy, resell, sublicense, rent, or commercially exploit the App or its content without permission;</li>
+      <li>reverse engineer, decompile, or attempt to extract the source code, except to the extent allowed by applicable law;</li>
+      <li>interfere with, disrupt, overload, or attempt to gain unauthorized access to the App, its hosting, or any related systems;</li>
+      <li>use the App for any unlawful, harmful, or fraudulent purpose, or in violation of any applicable law or regulation;</li>
+      <li>remove or alter any proprietary notices, or misrepresent your affiliation with the App or the operator.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">7</span> Intellectual property</h2>
+    <p>The App, including its design, text, graphics, icons, badges, illustrations, and software, is owned by the operator or its licensors and is protected by applicable intellectual property laws. These Terms do not grant you any right to the Jaksim365 name, logo, or brand.</p>
+    <p>Content you enter (such as habit names, notes, and to-do items) remains yours. Because it is stored only on your device, the operator does not receive or claim any rights to it.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">8</span> Disclaimer of warranties (AS-IS)</h2>
+    <p>The App is provided <strong>“AS IS” and “AS AVAILABLE”</strong>, without warranties of any kind, whether express, implied, or statutory, including without limitation warranties of merchantability, fitness for a particular purpose, accuracy, reliability, availability, non-infringement, or uninterrupted or error-free operation.</p>
+    <p>The operator does not warrant that the App will be available at all times, that it will be free of bugs or errors, or that your data will be preserved. Features, contents, and availability may change or be discontinued at any time without notice. Some features may depend on your device, browser, or the Pi Browser environment.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">9</span> Limitation of liability</h2>
+    <p>To the maximum extent permitted by applicable law, the operator shall <strong>not</strong> be liable for any indirect, incidental, special, consequential, exemplary, or punitive damages, or for any loss of data, loss of profits, loss of goodwill, or other losses, arising out of or related to your use of, or inability to use, the App, even if the operator has been advised of the possibility of such damages.</p>
+    <p>Because the App is provided free of charge, the operator’s total liability for any claim relating to the App shall be limited to the amount you paid for the App, which is zero. Nothing in these Terms excludes or limits liability that cannot be excluded or limited under applicable law.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">10</span> Your responsibility</h2>
+    <p>You are responsible for:</p>
+    <ul>
+      <li>your use of the App and for any decisions or actions you take based on it;</li>
+      <li>keeping your device, browser, and backup files secure, and keeping your own backups;</li>
+      <li>ensuring your use complies with the laws and regulations that apply to you;</li>
+      <li>any content you enter into the App.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">11</span> Changes to the App and these Terms</h2>
+    <p>We may update, modify, suspend, or discontinue the App (or any feature) at any time, and may update these Terms from time to time. When we do, the revised Terms will be posted on this page with a new effective date. Material changes will be indicated by the updated effective date on this page. By continuing to use the App after the updated Terms are posted, you agree to the revised Terms. If you do not agree to the changes, you should stop using the App.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">12</span> Termination</h2>
+    <p>You may stop using the App at any time. The operator may suspend or terminate your access to the App if you breach these Terms or use the App unlawfully or in a way that harms the App or others. Since the App stores data only on your device, ending use of the App does not require any account deletion request — clearing your browser storage removes the local data.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">13</span> Governing law and disputes</h2>
+    <p>These Terms are governed by the laws of the <strong>Republic of Korea</strong>, without regard to conflict-of-law principles. Any dispute arising out of or relating to these Terms or the App shall be subject to the exclusive jurisdiction of the competent courts of the Republic of Korea. If any provision of these Terms is found to be unenforceable, the remaining provisions shall remain in full force and effect.</p>
+  </section>
+
+  <section class="card">
+    <h2><span class="num">14</span> Contact</h2>
+    <p>If you have any questions or concerns about these Terms or the App, please contact the operator at <strong><a href="mailto:s46005577@gmail.com">s46005577@gmail.com</a></strong>.</p>
+  </section>
+
+  <div class="ko-summary" lang="ko">
+    <h2>한국어 요약</h2>
+    <p class="disclaimer">아래 요약은 이해를 돕기 위한 것입니다. 해석상 차이가 있는 경우 영문 원문이 우선합니다.</p>
+
+    <h3>1. 서비스 안내</h3>
+    <p><strong>Jaksim365</strong>(작심365)는 매일의 습관과 루틴을 기록하는 무료 웹앱입니다. 웹앱 주소는 <code>https://mira365.kr/jaksim365/</code>, 파이 브라우저 앱 주소는 <code>https://jaksim0561.pinet.com</code>입니다. 운영자 문의: s46005577@gmail.com. 시행일: 2026-12-23.</p>
+
+    <h3>2. 데이터 보관</h3>
+    <p>습관과 체크 기록은 <strong>100% 이용자 기기의 브라우저(로컬 저장소)에만</strong> 저장됩니다. 운영자가 운영하는 서버로 전송하거나 보관하지 않으며, 다른 기기와 동기화되지 않습니다. 브라우저 저장 데이터를 지우거나 기기를 초기화하면 기록이 사라질 수 있으니 앱의 JSON 백업 기능으로 직접 백업해 주세요.</p>
+
+    <h3>3. 파이(π) 로그인</h3>
+    <p>로그인 없이도 모든 기능을 쓸 수 있습니다. 파이 브라우저에서 로그인하는 경우 <strong>Pi SDK v2.0의 <code>username</code> 항목만</strong> 요청하며, <strong>결제나 지갑 접근은 전혀 없습니다.</strong> 세션 토큰과 사용자 이름은 현재 화면의 메모리에만 보관하고 기기 저장소에 쓰지 않습니다.</p>
+
+    <h3>4. 의료·건강·금융 조언 아님</h3>
+    <p>달성률·연속 기록·훈장·루틴 화분·주간 리포트·포춘쿠키 문구는 동기 부여와 재미를 위한 것이며, 의료·건강·영양·운동·금융 등 전문적인 조언이나 진단·치료의 대체가 아닙니다.</p>
+
+    <h3>5. 제공 조건과 책임</h3>
+    <ul>
+      <li>앱은 있는 그대로(<strong>AS-IS</strong>) 제공되며, 오류 없음·중단 없음·데이터 보존을 보증하지 않습니다.</li>
+      <li>법이 허용하는 범위에서 운영자는 간접·부수적 손해나 데이터 손실에 대해 책임지지 않습니다. 앱은 무료이므로 운영자의 총 책임 한도는 0원입니다.</li>
+      <li>백업, 기기 보안, 앱 사용과 그 결과에 대한 책임은 이용자에게 있습니다.</li>
+    </ul>
+
+    <h3>6. 금지 행위와 지식재산권</h3>
+    <p>앱의 무단 복제·판매·상업적 이용, 역공학, 시스템 방해·무단 접근, 불법적인 사용을 금지합니다. 앱의 디자인·문구·아이콘 등에 대한 권리는 운영자에게 있으며, 이용자가 입력한 내용은 이용자의 것입니다.</p>
+
+    <h3>7. 약관 변경과 준거법</h3>
+    <p>앱이나 약관은 필요 시 변경될 수 있고, 변경된 약관은 이 페이지에 새 시행일과 함께 게시됩니다. 게시 후 앱을 계속 사용하면 변경된 약관에 동의한 것으로 봅니다. 준거법은 대한민국 법이며, 분쟁은 대한민국 관할 법원에 제기합니다.</p>
+
+    <h3>8. 문의</h3>
+    <p>약관이나 앱에 대해 궁금한 점은 <strong>s46005577@gmail.com</strong>으로 연락해 주세요.</p>
+  </div>
+
+  <footer>
+    <div><strong>Jaksim365</strong> · Effective December 23, 2026</div>
+    <div>
+      <a href="https://mira365.kr/jaksim365/">Open the App</a><span class="sep">·</span>
+      <a href="https://sites.google.com/view/jaksim365-privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a><span class="sep">·</span>
+      <a href="mailto:s46005577@gmail.com">Contact</a>
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>
